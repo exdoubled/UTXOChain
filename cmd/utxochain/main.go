@@ -36,6 +36,7 @@ func rootCommand() *cobra.Command {
 	root.PersistentFlags().StringVar(&cfg.node, "node", "127.0.0.1:8101", "target node address")
 	root.PersistentFlags().StringVar(&cfg.wallets, "wallet-dir", "data/wallets", "local signing key directory")
 	cfg.install(root)
+	root.AddCommand(cfg.tuiCommand())
 	return root
 }
 func (cfg *settings) install(root *cobra.Command) {
