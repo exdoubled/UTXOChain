@@ -1,0 +1,212 @@
+package node
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"net"
+	"net/http"
+	"strings"
+	"sync"
+	"time"
+
+	"utxochain/internal/ledger"
+	"utxochain/internal/p2p"
+)
+
+func reply(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(v)
+}
+func decode(w http.ResponseWriter, r *http.Request, v any) bool {
+	r.Body = http.MaxBytesReader(w, r.Body, p2p.MaxMessage)
+	decoder := json.NewDecoder(r.Body)
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(v); err != nil {
+		http.Error(w, "invalid JSON: "+err.Error(), 400)
+		return false
+	}
+	if err := decoder.Decode(new(any)); err != io.EOF {
+		http.Error(w, "expected one JSON value", 400)
+		return false
+	}
+	return true
+}
+func requestHash(w http.ResponseWriter, r *http.Request) (ledger.Hash, bool) {
+	var h ledger.Hash
+	if err := h.UnmarshalText([]byte(r.PathValue("hash"))); err != nil {
+		http.Error(w, "invalid hash", 400)
+		return h, false
+	}
+	return h, true
+}
+func (e *Engine) Handler() http.Handler {
+	m := http.NewServeMux()
+	m.HandleFunc("GET /api/tx/{hash}", func(w http.ResponseWriter, r *http.Request) {
+		id, ok := requestHash(w, r)
+		if ok {
+			reply(w, 200, e.TransactionStatus(id))
+		}
+	})
+	m.HandleFunc("GET /api/status", func(w http.ResponseWriter, r *http.Request) { reply(w, 200, e.Status()) })
+	m.HandleFunc("GET /api/funds", func(w http.ResponseWriter, r *http.Request) {
+		f, err := e.Funds(r.URL.Query().Get("address"))
+		if err != nil {
+			http.Error(w, err.Error(), 400)
+			return
+		}
+		reply(w, 200, f)
+	})
+	m.HandleFunc("POST /api/tx", func(w http.ResponseWriter, r *http.Request) {
+		var tx ledger.Transaction
+		if !decode(w, r, &tx) {
+			return
+		}
+		if err := e.AcceptTx(tx); err != nil {
+			http.Error(w, err.Error(), 400)
+			return
+		}
+		reply(w, 200, tx.ID())
+	})
+	m.HandleFunc("POST /api/preview", func(w http.ResponseWriter, r *http.Request) {
+		var q MineRequest
+		if !decode(w, r, &q) {
+			return
+		}
+		p, err := e.Preview(q)
+		if err != nil {
+			http.Error(w, err.Error(), 400)
+			return
+		}
+		reply(w, 200, p)
+	})
+	m.HandleFunc("POST /api/mine", func(w http.ResponseWriter, r *http.Request) {
+		var q MineRequest
+		if !decode(w, r, &q) {
+			return
+		}
+		if err := e.StartMine(q); err != nil {
+			http.Error(w, err.Error(), 400)
+			return
+		}
+		reply(w, 202, "mining started")
+	})
+	m.HandleFunc("POST /peer/inventory", func(w http.ResponseWriter, r *http.Request) {
+		var loc []ledger.Hash
+		if !decode(w, r, &loc) {
+			return
+		}
+		if len(loc) > 128 {
+			http.Error(w, "too many locator entries", 400)
+			return
+		}
+		inv, err := e.Inventory(loc)
+		if err != nil {
+			http.Error(w, err.Error(), 400)
+			return
+		}
+		reply(w, 200, inv)
+	})
+	m.HandleFunc("GET /peer/block/{hash}", func(w http.ResponseWriter, r *http.Request) {
+		h, ok := requestHash(w, r)
+		if !ok {
+			return
+		}
+		b, ok := e.Block(h)
+		if !ok {
+			http.NotFound(w, r)
+			return
+		}
+		reply(w, 200, b)
+	})
+	m.HandleFunc("GET /peer/tx/{hash}", func(w http.ResponseWriter, r *http.Request) {
+		h, ok := requestHash(w, r)
+		if !ok {
+			return
+		}
+		tx, ok := e.Tx(h)
+		if !ok {
+			http.NotFound(w, r)
+			return
+		}
+		reply(w, 200, tx)
+	})
+	return m
+}
+
+// Serve runs a loopback node and periodically reconciles inventories with each configured neighbor.
+func Serve(ctx context.Context, dir, listen string, peers []string) error {
+	local, err := p2p.Connect(listen)
+	if err != nil {
+		return err
+	}
+	targets := make(map[string]p2p.Client)
+	for _, addr := range peers {
+		c, err := p2p.Connect(addr)
+		if err != nil {
+			return err
+		}
+		if c.Base != local.Base {
+			targets[c.Base] = c
+		}
+	}
+	ln, err := net.Listen("tcp", strings.TrimPrefix(local.Base, "http://"))
+	if err != nil {
+		return err
+	}
+	defer ln.Close()
+	e, err := Open(dir)
+	if err != nil {
+		return err
+	}
+	defer e.Close()
+	server := &http.Server{Handler: e.Handler(), ReadHeaderTimeout: 3 * time.Second, ReadTimeout: 8 * time.Second, WriteTimeout: 15 * time.Second, IdleTimeout: 30 * time.Second}
+	run, stop := context.WithCancel(ctx)
+	defer stop()
+	var wg sync.WaitGroup
+	for _, peer := range targets {
+		wg.Add(1)
+		go func(c p2p.Client) {
+			defer wg.Done()
+			timer := time.NewTicker(time.Second)
+			defer timer.Stop()
+			for {
+				call, cancel := context.WithTimeout(run, 12*time.Second)
+				err := c.Sync(call, e)
+				cancel()
+				if err != nil && run.Err() == nil {
+					slog.Debug("peer sync", "peer", c.Base, "error", err)
+				}
+				select {
+				case <-run.Done():
+					return
+				case <-timer.C:
+				}
+			}
+		}(peer)
+	}
+	result := make(chan error, 1)
+	go func() { result <- server.Serve(ln) }()
+	slog.Info("node ready", "address", listen, "data", dir, "peers", len(targets))
+	select {
+	case <-ctx.Done():
+	case err = <-result:
+	}
+	stop()
+	shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if closeErr := server.Shutdown(shutdown); closeErr != nil {
+		server.Close()
+		wg.Wait()
+		return fmt.Errorf("HTTP shutdown: %w", closeErr)
+	}
+	wg.Wait()
+	if errors.Is(err, http.ErrServerClosed) {
+		return nil
+	}
+	return err
+}
