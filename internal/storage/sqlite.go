@@ -1,0 +1,219 @@
+// Package storage stores validated blocks and the active UTXO set in SQLite.
+package storage
+
+import (
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"maps"
+	_ "modernc.org/sqlite"
+	"os"
+	"path/filepath"
+	"utxochain/internal/chain"
+	"utxochain/internal/ledger"
+)
+
+type Store struct {
+	db       *sql.DB
+	sequence int64
+}
+
+func (s *Store) Close() error { return s.db.Close() }
+
+func Open(dir string) (*Store, *chain.Chain, error) {
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		return nil, nil, err
+	}
+	db, err := sql.Open("sqlite", filepath.Join(dir, "chain.db"))
+	if err != nil {
+		return nil, nil, err
+	}
+	db.SetMaxOpenConns(1)
+	s := &Store{db: db}
+	c, err := s.initialize()
+	if err != nil {
+		db.Close()
+		return nil, nil, err
+	}
+	return s, c, nil
+}
+func (s *Store) initialize() (*chain.Chain, error) {
+	_, err := s.db.Exec(`CREATE TABLE IF NOT EXISTS blocks(seq INTEGER PRIMARY KEY, hash TEXT NOT NULL UNIQUE, body BLOB NOT NULL, undo BLOB NOT NULL);
+ CREATE TABLE IF NOT EXISTS mainchain(height INTEGER PRIMARY KEY,hash TEXT NOT NULL);
+ CREATE TABLE IF NOT EXISTS utxo(txid TEXT NOT NULL,idx INTEGER NOT NULL,address TEXT NOT NULL,amount INTEGER NOT NULL,PRIMARY KEY(txid,idx));`)
+	if err != nil {
+		return nil, err
+	}
+	tx, err := s.db.Begin()
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	c := chain.New()
+	genesis := c.Tip().Header.Hash()
+	_, err = tx.Exec("INSERT OR IGNORE INTO mainchain VALUES(0,?)", genesis.String())
+	if err != nil {
+		return nil, err
+	}
+	rows, err := tx.Query("SELECT seq,hash,body,undo FROM blocks ORDER BY seq")
+	if err != nil {
+		return nil, err
+	}
+	for rows.Next() {
+		var raw, undo []byte
+		var seq int64
+		var hash string
+		if err = rows.Scan(&seq, &hash, &raw, &undo); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		var b ledger.Block
+		if err = json.Unmarshal(raw, &b); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		if hash != b.Header.Hash().String() || seq != s.sequence+1 {
+			rows.Close()
+			return nil, errors.New("corrupt block index")
+		}
+		change, err := c.Accept(b, nil)
+		if err != nil {
+			rows.Close()
+			return nil, fmt.Errorf("replay: %w", err)
+		}
+		var savedUndo []chain.Entry
+		if err = json.Unmarshal(undo, &savedUndo); err != nil || !sameEntries(savedUndo, change.Delta.Spent) {
+			rows.Close()
+			return nil, errors.New("block undo record differs from validated state")
+		}
+		s.sequence = seq
+	}
+	if err = rows.Err(); err != nil {
+		rows.Close()
+		return nil, err
+	}
+	rows.Close()
+	rows, err = tx.Query("SELECT height,hash FROM mainchain ORDER BY height")
+	if err != nil {
+		return nil, err
+	}
+	path := c.Path(c.Tip().Header.Hash())
+	count := 0
+	for rows.Next() {
+		var height int
+		var id string
+		if err = rows.Scan(&height, &id); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		if height != count || count >= len(path) || path[count].String() != id {
+			rows.Close()
+			return nil, errors.New("active chain index mismatch")
+		}
+		count++
+	}
+	if err = rows.Err(); err != nil {
+		rows.Close()
+		return nil, err
+	}
+	rows.Close()
+	if count != len(path) {
+		return nil, errors.New("incomplete active chain index")
+	}
+	rows, err = tx.Query("SELECT txid,idx,address,amount FROM utxo")
+	if err != nil {
+		return nil, err
+	}
+	saved := ledger.Coins{}
+	for rows.Next() {
+		var id string
+		var p ledger.Outpoint
+		var o ledger.Output
+		if err = rows.Scan(&id, &p.Index, &o.Address, &o.Amount); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		if err = p.TxID.UnmarshalText([]byte(id)); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		if p.TxID.String() != id {
+			rows.Close()
+			return nil, errors.New("noncanonical UTXO key")
+		}
+		saved[p] = o
+	}
+	if err = rows.Err(); err != nil {
+		rows.Close()
+		return nil, err
+	}
+	rows.Close()
+	if !maps.Equal(saved, c.Coins()) {
+		return nil, errors.New("stored UTXO differs from validated chain")
+	}
+	return c, tx.Commit()
+}
+func sameEntries(a, b []chain.Entry) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	expected := make(ledger.Coins, len(b))
+	for _, entry := range b {
+		expected[entry.Point] = entry.Output
+	}
+	for _, entry := range a {
+		value, ok := expected[entry.Point]
+		if !ok || value != entry.Output {
+			return false
+		}
+		delete(expected, entry.Point)
+	}
+	return len(expected) == 0
+}
+
+func (s *Store) Save(change chain.Change) error {
+	body, err := json.Marshal(change.Block)
+	if err != nil {
+		return err
+	}
+	undo, err := json.Marshal(change.Delta.Spent)
+	if err != nil {
+		return err
+	}
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	// An explicit sequence detects a second process trying to write from a stale snapshot.
+	_, err = tx.Exec("INSERT INTO blocks(seq,hash,body,undo) VALUES(?,?,?,?)", s.sequence+1, change.Block.Header.Hash().String(), body, undo)
+	if err != nil {
+		return err
+	}
+	for _, b := range change.Disconnected {
+		if _, err = tx.Exec("DELETE FROM mainchain WHERE height=?", b.Header.Height); err != nil {
+			return err
+		}
+	}
+	for _, b := range change.Connected {
+		if _, err = tx.Exec("INSERT INTO mainchain VALUES(?,?)", b.Header.Height, b.Header.Hash().String()); err != nil {
+			return err
+		}
+	}
+	for _, e := range change.ActiveDelta.Spent {
+		if _, err = tx.Exec("DELETE FROM utxo WHERE txid=? AND idx=?", e.Point.TxID.String(), e.Point.Index); err != nil {
+			return err
+		}
+	}
+	for _, e := range change.ActiveDelta.Created {
+		if _, err = tx.Exec("INSERT INTO utxo VALUES(?,?,?,?)", e.Point.TxID.String(), e.Point.Index, e.Output.Address, e.Output.Amount); err != nil {
+			return err
+		}
+	}
+	if err = tx.Commit(); err != nil {
+		return err
+	}
+	s.sequence++
+	return nil
+}
