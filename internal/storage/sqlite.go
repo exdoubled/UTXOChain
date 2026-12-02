@@ -15,8 +15,9 @@ import (
 )
 
 type Store struct {
-	db       *sql.DB
-	sequence int64
+	db           *sql.DB
+	sequence     int64
+	poolRevision int64
 }
 
 func (s *Store) Close() error { return s.db.Close() }
@@ -41,7 +42,9 @@ func Open(dir string) (*Store, *chain.Chain, error) {
 func (s *Store) initialize() (*chain.Chain, error) {
 	_, err := s.db.Exec(`CREATE TABLE IF NOT EXISTS blocks(seq INTEGER PRIMARY KEY, hash TEXT NOT NULL UNIQUE, body BLOB NOT NULL, undo BLOB NOT NULL);
  CREATE TABLE IF NOT EXISTS mainchain(height INTEGER PRIMARY KEY,hash TEXT NOT NULL);
- CREATE TABLE IF NOT EXISTS utxo(txid TEXT NOT NULL,idx INTEGER NOT NULL,address TEXT NOT NULL,amount INTEGER NOT NULL,PRIMARY KEY(txid,idx));`)
+ CREATE TABLE IF NOT EXISTS utxo(txid TEXT NOT NULL,idx INTEGER NOT NULL,address TEXT NOT NULL,amount INTEGER NOT NULL,PRIMARY KEY(txid,idx));
+ CREATE TABLE IF NOT EXISTS pending(id INTEGER PRIMARY KEY,revision INTEGER NOT NULL,body BLOB NOT NULL);
+ INSERT OR IGNORE INTO pending VALUES(1,0,'[]');`)
 	if err != nil {
 		return nil, err
 	}
@@ -152,6 +155,9 @@ func (s *Store) initialize() (*chain.Chain, error) {
 	if !maps.Equal(saved, c.Coins()) {
 		return nil, errors.New("stored UTXO differs from validated chain")
 	}
+	if err = tx.QueryRow("SELECT revision FROM pending WHERE id=1").Scan(&s.poolRevision); err != nil {
+		return nil, err
+	}
 	return c, tx.Commit()
 }
 func sameEntries(a, b []chain.Entry) bool {
@@ -173,6 +179,11 @@ func sameEntries(a, b []chain.Entry) bool {
 }
 
 func (s *Store) Save(change chain.Change) error {
+	return s.SaveBlock(change, nil)
+}
+
+// SaveBlock commits an optional reconciled pool snapshot together with a change of branch.
+func (s *Store) SaveBlock(change chain.Change, pending *[]ledger.Transaction) error {
 	body, err := json.Marshal(change.Block)
 	if err != nil {
 		return err
@@ -187,6 +198,27 @@ func (s *Store) Save(change chain.Change) error {
 	}
 	defer tx.Rollback()
 	// An explicit sequence detects a second process trying to write from a stale snapshot.
+	var revision int64
+	if err = tx.QueryRow("SELECT revision FROM pending WHERE id=1").Scan(&revision); err != nil {
+		return err
+	}
+	if revision != s.poolRevision {
+		return errors.New("stale node database; reopen it")
+	}
+	if len(change.Connected) > 0 && pending == nil {
+		for _, block := range change.Disconnected {
+			if len(block.Transactions) > 1 {
+				return errors.New("disconnected payments require a reconciled pool")
+			}
+		}
+		var empty bool
+		if err = tx.QueryRow("SELECT json_array_length(body)=0 FROM pending WHERE id=1").Scan(&empty); err != nil {
+			return err
+		}
+		if !empty {
+			return errors.New("active chain change requires reconciled pending transactions")
+		}
+	}
 	_, err = tx.Exec("INSERT INTO blocks(seq,hash,body,undo) VALUES(?,?,?,?)", s.sequence+1, change.Block.Header.Hash().String(), body, undo)
 	if err != nil {
 		return err
@@ -211,9 +243,17 @@ func (s *Store) Save(change chain.Change) error {
 			return err
 		}
 	}
+	if pending != nil {
+		if err = s.writePending(tx, *pending, s.sequence+1); err != nil {
+			return err
+		}
+	}
 	if err = tx.Commit(); err != nil {
 		return err
 	}
 	s.sequence++
+	if pending != nil {
+		s.poolRevision++
+	}
 	return nil
 }

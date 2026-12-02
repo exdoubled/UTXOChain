@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 
 	"github.com/btcsuite/btcd/btcec/v2"
 	"github.com/btcsuite/btcd/btcec/v2/ecdsa"
@@ -63,6 +64,16 @@ type Transaction struct {
 	Outputs []Output
 }
 type Coins map[Outpoint]Output
+
+func (tx Transaction) Clone() Transaction {
+	tx.Inputs = slices.Clone(tx.Inputs)
+	tx.Outputs = slices.Clone(tx.Outputs)
+	for i := range tx.Inputs {
+		tx.Inputs[i].PublicKey = slices.Clone(tx.Inputs[i].PublicKey)
+		tx.Inputs[i].Signature = slices.Clone(tx.Inputs[i].Signature)
+	}
+	return tx
+}
 
 func put64(b *bytes.Buffer, v uint64) {
 	var tmp [8]byte

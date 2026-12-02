@@ -33,11 +33,23 @@ func (p *Pool) Available() ledger.Coins { return maps.Clone(p.available) }
 func (p *Pool) Entries() []Entry {
 	entries := make([]Entry, 0, len(p.order))
 	for _, id := range p.order {
-		entries = append(entries, p.entries[id])
+		e := p.entries[id]
+		e.Tx = e.Tx.Clone()
+		entries = append(entries, e)
 	}
 	return entries
 }
 func (p *Pool) Len() int { return len(p.entries) }
+func (p *Pool) Clone() *Pool {
+	return &Pool{entries: maps.Clone(p.entries), order: append([]ledger.Hash(nil), p.order...), available: maps.Clone(p.available)}
+}
+func (p *Pool) Transactions() []ledger.Transaction {
+	items := make([]ledger.Transaction, 0, len(p.order))
+	for _, id := range p.order {
+		items = append(items, p.entries[id].Tx.Clone())
+	}
+	return items
+}
 func (p *Pool) Add(tx ledger.Transaction) error {
 	id := tx.ID()
 	if _, ok := p.entries[id]; ok {
@@ -56,7 +68,7 @@ func (p *Pool) Add(tx ledger.Transaction) error {
 	if minimum.Size() > ledger.MaxBlockBytes {
 		return errors.New("transaction exceeds available block capacity")
 	}
-	p.entries[id] = Entry{tx, fee}
+	p.entries[id] = Entry{tx.Clone(), fee}
 	p.order = append(p.order, id)
 	tx.Apply(p.available)
 	return nil
@@ -110,5 +122,5 @@ func (p *Pool) IDs() []ledger.Hash {
 }
 func (p *Pool) Get(id ledger.Hash) (ledger.Transaction, bool) {
 	e, ok := p.entries[id]
-	return e.Tx, ok
+	return e.Tx.Clone(), ok
 }
