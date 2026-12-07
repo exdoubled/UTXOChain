@@ -1,13 +1,20 @@
 package main
 
 import (
+	"bytes"
+	"fmt"
 	"github.com/spf13/cobra"
+	"io"
+	"strconv"
+	"text/tabwriter"
 	"utxochain/internal/ledger"
+	"utxochain/internal/mining"
 	"utxochain/internal/node"
 )
 
 func (cfg *settings) compareCommand() *cobra.Command {
 	var capacity int
+	var jsonOutput bool
 	cmd := command("compare ADDRESS", "Compare ancestor and cluster selection on one pool snapshot", cobra.ExactArgs(1), func(c *cobra.Command, args []string) error {
 		client, err := node.Dial(cfg.node)
 		if err != nil {
@@ -17,8 +24,50 @@ func (cfg *settings) compareCommand() *cobra.Command {
 		if err != nil {
 			return err
 		}
-		return output(c, result)
+		if jsonOutput {
+			return output(c, result)
+		}
+		return compareTable(c.OutOrStdout(), result)
 	})
 	cmd.Flags().IntVar(&capacity, "capacity", ledger.MaxBlockBytes, "maximum encoded block size in bytes")
+	cmd.Flags().BoolVar(&jsonOutput, "json", false, "print the comparison as JSON")
 	return cmd
+}
+
+func compareTable(out io.Writer, c mining.Comparison) error {
+	var buf bytes.Buffer
+	fmt.Fprintf(&buf, "Tip %s (height %d), capacity %d bytes\n\n", c.Tip, c.TipHeight, c.Capacity)
+	w := tabwriter.NewWriter(&buf, 0, 4, 2, ' ', 0)
+	fmt.Fprintln(w, "\tancestor\tcluster")
+	fmt.Fprintf(w, "Fees\t%d\t%d\n", c.Ancestor.Fees, c.Cluster.Fees)
+	fmt.Fprintf(w, "Block bytes\t%d\t%d\n", c.Ancestor.Bytes, c.Cluster.Bytes)
+	fmt.Fprintf(w, "Transactions\t%d\t%d\n", len(c.Ancestor.Transactions), len(c.Cluster.Transactions))
+	w.Flush()
+	if len(c.Clusters) > 0 {
+		fmt.Fprintln(&buf)
+		positions := func(p mining.Preview) map[ledger.Hash]string {
+			ranks := make(map[ledger.Hash]string, len(p.Transactions))
+			for i, id := range p.Transactions {
+				ranks[id] = strconv.Itoa(i + 1)
+			}
+			return ranks
+		}
+		ancestor, cluster := positions(c.Ancestor), positions(c.Cluster)
+		fmt.Fprintln(w, "Group\tMethod\tAncestor rank\tCluster rank\tTransaction")
+		for i, g := range c.Clusters {
+			for _, id := range g.Transactions {
+				a, b := ancestor[id], cluster[id]
+				if a == "" {
+					a = "-"
+				}
+				if b == "" {
+					b = "-"
+				}
+				fmt.Fprintf(w, "%d\t%s\t%s\t%s\t%s\n", i+1, g.Method, a, b, id)
+			}
+		}
+		w.Flush()
+	}
+	_, err := buf.WriteTo(out)
+	return err
 }
