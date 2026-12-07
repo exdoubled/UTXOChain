@@ -114,7 +114,7 @@ func (cfg *settings) install(root *cobra.Command) {
 		return output(c, v)
 	}))
 	block := group("block", "Inspect candidate blocks")
-	block.AddCommand(cfg.minerCommand(true))
+	block.AddCommand(cfg.minerCommand(true), cfg.compareCommand())
 	root.AddCommand(nodes, wallets, txs, chain, block, cfg.minerCommand(false))
 }
 func (cfg *settings) minerCommand(preview bool) *cobra.Command {

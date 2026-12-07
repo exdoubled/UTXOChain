@@ -77,6 +77,18 @@ func (e *Engine) Handler() http.Handler {
 		}
 		reply(w, 200, tx.ID())
 	})
+	m.HandleFunc("POST /api/compare", func(w http.ResponseWriter, r *http.Request) {
+		var q CompareRequest
+		if !decode(w, r, &q) {
+			return
+		}
+		v, err := e.Compare(q)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		reply(w, http.StatusOK, v)
+	})
 	m.HandleFunc("POST /api/preview", func(w http.ResponseWriter, r *http.Request) {
 		var q MineRequest
 		if !decode(w, r, &q) {

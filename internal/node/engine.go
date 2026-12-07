@@ -256,10 +256,7 @@ func (e *Engine) Inventory(locator []ledger.Hash) (p2p.Inventory, error) {
 	return v, nil
 }
 func (e *Engine) Preview(q MineRequest) (mining.Preview, error) {
-	e.mu.RLock()
-	parent := e.chain.Tip().Header
-	entries := e.pool.Entries()
-	e.mu.RUnlock()
+	parent, entries := e.templateSnapshot()
 	_, info, err := mining.Build(parent, entries, q.Address, q.Policy, q.Capacity)
 	return info, err
 }

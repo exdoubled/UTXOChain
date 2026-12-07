@@ -207,35 +207,58 @@ type Preview struct {
 }
 
 func Build(parent ledger.Header, entries []mempool.Entry, address, policy string, capacity int) (ledger.Block, Preview, error) {
-	var b ledger.Block
-	var info Preview
+	t, err := prepare(parent, entries, address, policy, capacity)
+	if err != nil {
+		return t.base, Preview{}, err
+	}
+	b, info := t.assemble(policy)
+	return b, info, nil
+}
+
+type template struct {
+	base   ledger.Block
+	all    []item
+	groups [][]int
+	budget int
+}
+
+func prepare(parent ledger.Header, entries []mempool.Entry, address, policy string, capacity int) (template, error) {
+	var t template
 	if parent.Height == math.MaxUint64 {
-		return b, info, errors.New("block height exhausted")
+		return t, errors.New("block height exhausted")
 	}
 	remaining := int64(math.MaxInt64 - ledger.Subsidy)
 	for _, entry := range entries {
 		if entry.Fee < 0 || entry.Fee > remaining {
-			return b, info, errors.New("pool fee total out of range")
+			return t, errors.New("pool fee total out of range")
 		}
 		remaining -= entry.Fee
 	}
 	if !ledger.ValidAddress(address) {
-		return b, info, errors.New("invalid mining address")
+		return t, errors.New("invalid mining address")
 	}
 	if policy != "cluster" && policy != "ancestor" {
-		return b, info, errors.New("unknown mining policy")
+		return t, errors.New("unknown mining policy")
 	}
 	reward := ledger.Reward(parent.Height+1, address, ledger.Subsidy)
 	now := time.Now()
 	if err := parent.CheckFutureTime(now); err != nil {
-		return b, info, err
+		return t, err
 	}
-	b = ledger.Block{Header: ledger.Header{Parent: parent.Hash(), Height: parent.Height + 1, Timestamp: max(now.Unix(), parent.Timestamp)}, Transactions: []ledger.Transaction{reward}}
-	if capacity < b.Size() || capacity > ledger.MaxBlockBytes {
-		return b, info, errors.New("invalid block capacity")
+	t.base = ledger.Block{Header: ledger.Header{Parent: parent.Hash(), Height: parent.Height + 1, Timestamp: max(now.Unix(), parent.Timestamp)}, Transactions: []ledger.Transaction{reward}}
+	if capacity < t.base.Size() || capacity > ledger.MaxBlockBytes {
+		return t, errors.New("invalid block capacity")
 	}
-	budget := capacity - b.Size()
-	all, groups := items(entries)
+	t.budget = capacity - t.base.Size()
+	t.all, t.groups = items(entries)
+	return t, nil
+}
+
+func (t template) assemble(policy string) (ledger.Block, Preview) {
+	var info Preview
+	b := t.base
+	b.Transactions = []ledger.Transaction{t.base.Transactions[0].Clone()}
+	all, groups, budget := t.all, t.groups, t.budget
 	var indices []int
 	if policy == "ancestor" {
 		order := make([]int, len(all))
@@ -266,5 +289,5 @@ func Build(parent ledger.Header, entries []mempool.Entry, address, policy string
 	b.Transactions[0].Outputs[0].Amount += info.Fees
 	b.Header.MerkleRoot = ledger.MerkleRoot(b.Transactions)
 	info.Bytes = b.Size()
-	return b, info, nil
+	return b, info
 }
