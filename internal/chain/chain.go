@@ -50,15 +50,16 @@ type record struct {
 	delta Delta
 }
 type Chain struct {
-	blocks map[ledger.Hash]record
-	tip    ledger.Hash
-	coins  ledger.Coins
+	blocks  map[ledger.Hash]record
+	tip     ledger.Hash
+	coins   ledger.Coins
+	txIndex map[ledger.Hash]txLocation
 }
 
 func New() *Chain {
 	g := ledger.Genesis()
 	id := g.Header.Hash()
-	return &Chain{map[ledger.Hash]record{id: {block: g}}, id, ledger.Coins{}}
+	return &Chain{blocks: map[ledger.Hash]record{id: {block: g}}, tip: id, coins: ledger.Coins{}, txIndex: make(map[ledger.Hash]txLocation)}
 }
 func (c *Chain) Tip() ledger.Block                       { return c.blocks[c.tip].block }
 func (c *Chain) Coins() ledger.Coins                     { return maps.Clone(c.coins) }
@@ -161,6 +162,7 @@ func (c *Chain) accept(b ledger.Block, persist func(Change) error, checkWallCloc
 		}
 	}
 	c.blocks[id] = record{b, change.Delta}
+	c.indexChange(id, change)
 	if wins {
 		c.tip = id
 		c.coins = after
