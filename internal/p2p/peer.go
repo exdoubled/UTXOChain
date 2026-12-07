@@ -42,6 +42,7 @@ type Client struct {
 	Base   string
 	http   *http.Client
 	cursor *atomic.Pointer[ledger.Hash]
+	stats  *peerStats
 }
 
 func Connect(address string) (Client, error) {
@@ -60,7 +61,8 @@ func Connect(address string) (Client, error) {
 	if err != nil || endpoint.Port() == 0 {
 		return Client{}, errors.New("invalid port")
 	}
-	return Client{"http://" + endpoint.String(), &http.Client{Timeout: 5 * time.Second, Transport: transport, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}, new(atomic.Pointer[ledger.Hash])}, nil
+	base := "http://" + netip.AddrPortFrom(ip.Unmap(), endpoint.Port()).String()
+	return Client{Base: base, http: &http.Client{Timeout: 5 * time.Second, Transport: transport, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}, cursor: new(atomic.Pointer[ledger.Hash]), stats: &peerStats{view: PeerStatus{Address: base, State: "unknown"}}}, nil
 }
 
 var transport = &http.Transport{DialContext: (&net.Dialer{Timeout: 3 * time.Second}).DialContext, IdleConnTimeout: 30 * time.Second}
@@ -83,8 +85,12 @@ func (c Client) Request(ctx context.Context, method, path string, in, out any) e
 	}
 	resp, err := c.http.Do(req)
 	if err != nil {
+		if ctx.Err() == nil {
+			c.stats.observeResponse(false)
+		}
 		return err
 	}
+	c.stats.observeResponse(true)
 	defer resp.Body.Close()
 	if resp.StatusCode/100 != 2 {
 		msg, _ := io.ReadAll(io.LimitReader(resp.Body, 1024))
@@ -106,7 +112,8 @@ func (c Client) Request(ctx context.Context, method, path string, in, out any) e
 const PageSize = 32
 
 // Sync follows the peer's active branch in bounded pages, then imports its pool in admission order.
-func (c Client) Sync(ctx context.Context, local Local) error {
+func (c Client) Sync(ctx context.Context, local Local) (result error) {
+	defer func() { c.stats.finish(result) }()
 	locator := local.Locator()
 	if last := c.cursor.Load(); last != nil && local.HasBlock(*last) {
 		locator = append([]ledger.Hash{*last}, locator...)
@@ -131,6 +138,7 @@ func (c Client) Sync(ctx context.Context, local Local) error {
 			if b.Header.Hash() != id {
 				return errors.New("wrong block in response")
 			}
+			c.stats.blocks.Add(1)
 			if err := local.AcceptBlock(b); err != nil {
 				return err
 			}
@@ -155,6 +163,7 @@ func (c Client) Sync(ctx context.Context, local Local) error {
 			if tx.ID() != id {
 				return errors.New("wrong transaction in response")
 			}
+			c.stats.transactions.Add(1)
 			// Different chain tips may legitimately make a neighbor's transaction inapplicable.
 			if err := local.AcceptTx(tx); err != nil && !errors.Is(err, ErrTxRejected) {
 				return fmt.Errorf("accept peer transaction %s: %w", id, err)

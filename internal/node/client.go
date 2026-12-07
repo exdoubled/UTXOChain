@@ -17,6 +17,10 @@ func (c Client) Status(ctx context.Context) (v Status, err error) {
 	err = c.rpc.Request(ctx, "GET", "/api/status", nil, &v)
 	return
 }
+func (c Client) Peers(ctx context.Context) (v []p2p.PeerStatus, err error) {
+	err = c.rpc.Request(ctx, "GET", "/api/peers", nil, &v)
+	return
+}
 func (c Client) Funds(ctx context.Context, address string) (v Funds, err error) {
 	err = c.rpc.Request(ctx, "GET", "/api/funds?address="+url.QueryEscape(address), nil, &v)
 	return

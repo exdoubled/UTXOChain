@@ -45,7 +45,18 @@ func requestHash(w http.ResponseWriter, r *http.Request) (ledger.Hash, bool) {
 	return h, true
 }
 func (e *Engine) Handler() http.Handler {
+	return e.handler(nil)
+}
+
+func (e *Engine) handler(peers []p2p.Client) http.Handler {
 	m := http.NewServeMux()
+	m.HandleFunc("GET /api/peers", func(w http.ResponseWriter, r *http.Request) {
+		list := make([]p2p.PeerStatus, 0, len(peers))
+		for _, peer := range peers {
+			list = append(list, peer.Status())
+		}
+		reply(w, http.StatusOK, list)
+	})
 	m.HandleFunc("GET /api/tx/{hash}", func(w http.ResponseWriter, r *http.Request) {
 		id, ok := requestHash(w, r)
 		if ok {
@@ -161,14 +172,16 @@ func Serve(ctx context.Context, dir, listen string, peers []string) error {
 	if err != nil {
 		return err
 	}
-	targets := make(map[string]p2p.Client)
+	var targets []p2p.Client
+	seen := map[string]bool{local.Base: true}
 	for _, addr := range peers {
 		c, err := p2p.Connect(addr)
 		if err != nil {
 			return err
 		}
-		if c.Base != local.Base {
-			targets[c.Base] = c
+		if !seen[c.Base] {
+			seen[c.Base] = true
+			targets = append(targets, c)
 		}
 	}
 	ln, err := net.Listen("tcp", strings.TrimPrefix(local.Base, "http://"))
@@ -181,7 +194,7 @@ func Serve(ctx context.Context, dir, listen string, peers []string) error {
 		return err
 	}
 	defer e.Close()
-	server := &http.Server{Handler: e.Handler(), ReadHeaderTimeout: 3 * time.Second, ReadTimeout: 8 * time.Second, WriteTimeout: 15 * time.Second, IdleTimeout: 30 * time.Second}
+	server := &http.Server{Handler: e.handler(targets), ReadHeaderTimeout: 3 * time.Second, ReadTimeout: 8 * time.Second, WriteTimeout: 15 * time.Second, IdleTimeout: 30 * time.Second}
 	run, stop := context.WithCancel(ctx)
 	defer stop()
 	var wg sync.WaitGroup

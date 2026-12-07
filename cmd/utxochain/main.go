@@ -48,6 +48,17 @@ func (cfg *settings) install(root *cobra.Command) {
 	start.Flags().StringVar(&dir, "data", "data/a", "node database directory")
 	start.Flags().StringSliceVar(&peers, "peer", nil, "neighbor host:port (repeatable)")
 	nodes.AddCommand(start)
+	nodes.AddCommand(command("peers", "Show configured peers, sync times and download counts", cobra.NoArgs, func(c *cobra.Command, _ []string) error {
+		client, err := node.Dial(cfg.node)
+		if err != nil {
+			return err
+		}
+		v, err := client.Peers(c.Context())
+		if err != nil {
+			return err
+		}
+		return output(c, v)
+	}))
 	wallets := group("wallet", "Manage local wallets")
 	wallets.AddCommand(command("new", "Create a signing key and print its address", cobra.NoArgs, func(c *cobra.Command, _ []string) error {
 		a, err := wallet.Create(cfg.wallets)
