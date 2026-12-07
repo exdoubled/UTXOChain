@@ -4,7 +4,7 @@ package mempool
 import (
 	"errors"
 	"maps"
-	"sort"
+	"slices"
 	"utxochain/internal/ledger"
 )
 
@@ -114,11 +114,9 @@ func (p *Pool) Rebuild(coins ledger.Coins, disconnected, connected []ledger.Bloc
 	*p = *next
 }
 
-// IDs gives peers a deterministic list independent of message arrival order.
+// IDs snapshots admission order so peers receive parents before their children.
 func (p *Pool) IDs() []ledger.Hash {
-	ids := append([]ledger.Hash(nil), p.order...)
-	sort.Slice(ids, func(i, j int) bool { return ledger.LessHash(ids[i], ids[j]) })
-	return ids
+	return slices.Clone(p.order)
 }
 func (p *Pool) Get(id ledger.Hash) (ledger.Transaction, bool) {
 	e, ok := p.entries[id]

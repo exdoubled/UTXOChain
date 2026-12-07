@@ -251,9 +251,7 @@ func (e *Engine) Inventory(locator []ledger.Hash) (p2p.Inventory, error) {
 	end := min(next+p2p.PageSize, len(path))
 	v := p2p.Inventory{Blocks: path[next:end], More: end < len(path)}
 	if !v.More {
-		for _, entry := range e.pool.Entries() {
-			v.Transactions = append(v.Transactions, entry.Tx.ID())
-		}
+		v.Transactions = e.pool.IDs()
 	}
 	return v, nil
 }
