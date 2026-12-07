@@ -85,7 +85,7 @@ func (c Client) Request(ctx context.Context, method, path string, in, out any) e
 	}
 	resp, err := c.http.Do(req)
 	if err != nil {
-		if ctx.Err() == nil {
+		if !errors.Is(ctx.Err(), context.Canceled) {
 			c.stats.observeResponse(false)
 		}
 		return err
