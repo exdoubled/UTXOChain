@@ -80,7 +80,7 @@ func (s *Store) initialize() (*chain.Chain, error) {
 			rows.Close()
 			return nil, errors.New("corrupt block index")
 		}
-		change, err := c.Accept(b, nil)
+		change, err := c.Replay(b)
 		if err != nil {
 			rows.Close()
 			return nil, fmt.Errorf("replay: %w", err)

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"maps"
 	"slices"
+	"time"
 	"utxochain/internal/ledger"
 )
 
@@ -106,10 +107,24 @@ var ErrKnown = errors.New("known block")
 // Accept validates against the block's parent. A persistence failure leaves all in-memory state untouched.
 // The node serializes calls. Equal-work branches keep the current tip.
 func (c *Chain) Accept(b ledger.Block, persist func(Change) error) (Change, error) {
+	return c.accept(b, persist, true)
+}
+
+// Replay restores a stored block. Local clock changes must not alter historical validation.
+func (c *Chain) Replay(b ledger.Block) (Change, error) {
+	return c.accept(b, nil, false)
+}
+
+func (c *Chain) accept(b ledger.Block, persist func(Change) error, checkWallClock bool) (Change, error) {
 	var change Change
 	id := b.Header.Hash()
 	if _, ok := c.blocks[id]; ok {
 		return change, ErrKnown
+	}
+	if checkWallClock {
+		if err := b.Header.CheckFutureTime(time.Now()); err != nil {
+			return change, err
+		}
 	}
 	parent, ok := c.blocks[b.Header.Parent]
 	if !ok {

@@ -226,7 +226,11 @@ func Build(parent ledger.Header, entries []mempool.Entry, address, policy string
 		return b, info, errors.New("unknown mining policy")
 	}
 	reward := ledger.Reward(parent.Height+1, address, ledger.Subsidy)
-	b = ledger.Block{Header: ledger.Header{Parent: parent.Hash(), Height: parent.Height + 1, Timestamp: max(time.Now().Unix(), parent.Timestamp)}, Transactions: []ledger.Transaction{reward}}
+	now := time.Now()
+	if err := parent.CheckFutureTime(now); err != nil {
+		return b, info, err
+	}
+	b = ledger.Block{Header: ledger.Header{Parent: parent.Hash(), Height: parent.Height + 1, Timestamp: max(now.Unix(), parent.Timestamp)}, Transactions: []ledger.Transaction{reward}}
 	if capacity < b.Size() || capacity > ledger.MaxBlockBytes {
 		return b, info, errors.New("invalid block capacity")
 	}

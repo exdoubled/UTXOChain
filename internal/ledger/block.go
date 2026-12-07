@@ -6,6 +6,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"math"
+	"time"
 )
 
 type Header struct {
@@ -19,6 +20,18 @@ type Block struct {
 }
 
 const headerBytes = 32 + 32 + 8 + 8 + 8
+
+const maxFutureDrift = 2 * time.Hour
+
+var ErrFutureBlock = errors.New("block timestamp exceeds the two-hour future limit")
+
+// CheckFutureTime applies the receiving node's clock window to a new header.
+func (h Header) CheckFutureTime(now time.Time) error {
+	if h.Timestamp > now.Add(maxFutureDrift).Unix() {
+		return ErrFutureBlock
+	}
+	return nil
+}
 
 func (h Header) Hash() Hash {
 	var buf [headerBytes]byte
@@ -76,6 +89,8 @@ func Mine(ctx context.Context, b *Block) error {
 		b.Header.Nonce++
 	}
 }
+
+// Validate checks the time-independent rules shared by live admission and disk replay.
 func (b Block) Validate(parent Header, coins Coins) (Coins, error) {
 	if parent.Height == math.MaxUint64 || b.Header.Parent != parent.Hash() || b.Header.Height != parent.Height+1 || b.Header.Timestamp < parent.Timestamp {
 		return nil, errors.New("invalid block linkage")
