@@ -20,6 +20,7 @@ type Pool struct {
 	entries   map[ledger.Hash]Entry
 	order     []ledger.Hash
 	available ledger.Coins
+	spent     ledger.Coins // inputs consumed by current entries, restored on eviction
 }
 
 func New(confirmed ledger.Coins) *Pool {
@@ -27,7 +28,7 @@ func New(confirmed ledger.Coins) *Pool {
 	if available == nil {
 		available = ledger.Coins{}
 	}
-	return &Pool{entries: map[ledger.Hash]Entry{}, available: available}
+	return &Pool{entries: map[ledger.Hash]Entry{}, available: available, spent: ledger.Coins{}}
 }
 func (p *Pool) Available() ledger.Coins { return maps.Clone(p.available) }
 func (p *Pool) Entries() []Entry {
@@ -41,7 +42,7 @@ func (p *Pool) Entries() []Entry {
 }
 func (p *Pool) Len() int { return len(p.entries) }
 func (p *Pool) Clone() *Pool {
-	return &Pool{entries: maps.Clone(p.entries), order: append([]ledger.Hash(nil), p.order...), available: maps.Clone(p.available)}
+	return &Pool{entries: maps.Clone(p.entries), order: slices.Clone(p.order), available: maps.Clone(p.available), spent: maps.Clone(p.spent)}
 }
 func (p *Pool) Transactions() []ledger.Transaction {
 	items := make([]ledger.Transaction, 0, len(p.order))
@@ -55,9 +56,6 @@ func (p *Pool) Add(tx ledger.Transaction) error {
 	if _, ok := p.entries[id]; ok {
 		return ErrKnown
 	}
-	if len(p.entries) >= Capacity {
-		return errors.New("transaction pool full")
-	}
 	fee, err := tx.Fee(p.available)
 	if err != nil {
 		return err
@@ -67,6 +65,14 @@ func (p *Pool) Add(tx ledger.Transaction) error {
 	}}
 	if minimum.Size() > ledger.MaxBlockBytes {
 		return errors.New("transaction exceeds available block capacity")
+	}
+	if len(p.entries) >= Capacity {
+		if err := p.makeRoom(tx, fee); err != nil {
+			return err
+		}
+	}
+	for _, input := range tx.Inputs {
+		p.spent[input.Previous] = p.available[input.Previous]
 	}
 	p.entries[id] = Entry{tx.Clone(), fee}
 	p.order = append(p.order, id)
@@ -91,9 +97,8 @@ func (p *Pool) Rebuild(coins ledger.Coins, disconnected, connected []ledger.Bloc
 		pending = append(pending, entry.Tx)
 	}
 	next := New(coins)
-	for len(pending) > 0 && next.Len() < Capacity {
+	for len(pending) > 0 {
 		left := make([]ledger.Transaction, 0)
-		before := next.Len()
 		for _, tx := range pending {
 			id := tx.ID()
 			if confirmed[id] {
@@ -106,7 +111,7 @@ func (p *Pool) Rebuild(coins ledger.Coins, disconnected, connected []ledger.Bloc
 				left = append(left, tx)
 			}
 		}
-		if next.Len() == before {
+		if len(left) == len(pending) {
 			break
 		}
 		pending = left
