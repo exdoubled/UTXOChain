@@ -23,6 +23,11 @@ type Inventory struct {
 	Blocks, Transactions []ledger.Hash
 	More                 bool
 }
+
+// ErrTxRejected marks a transaction the local mempool cannot currently admit.
+// Other AcceptTx failures indicate a failed sync and must reach the caller.
+var ErrTxRejected = errors.New("transaction rejected")
+
 type Local interface {
 	Locator() []ledger.Hash
 	HasBlock(ledger.Hash) bool
@@ -151,7 +156,9 @@ func (c Client) Sync(ctx context.Context, local Local) error {
 				return errors.New("wrong transaction in response")
 			}
 			// Different chain tips may legitimately make a neighbor's transaction inapplicable.
-			_ = local.AcceptTx(tx)
+			if err := local.AcceptTx(tx); err != nil && !errors.Is(err, ErrTxRejected) {
+				return fmt.Errorf("accept peer transaction %s: %w", id, err)
+			}
 		}
 		return nil
 	}

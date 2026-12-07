@@ -67,7 +67,12 @@ func (e *Engine) Handler() http.Handler {
 			return
 		}
 		if err := e.AcceptTx(tx); err != nil {
-			http.Error(w, err.Error(), 400)
+			if errors.Is(err, p2p.ErrTxRejected) {
+				http.Error(w, err.Error(), http.StatusBadRequest)
+			} else {
+				slog.Error("accept transaction", "error", err)
+				http.Error(w, "could not save transaction", http.StatusInternalServerError)
+			}
 			return
 		}
 		reply(w, 200, tx.ID())

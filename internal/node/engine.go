@@ -171,7 +171,7 @@ func (e *Engine) AcceptTx(tx ledger.Transaction) error {
 		return nil
 	}
 	if err != nil {
-		return err
+		return fmt.Errorf("%w: %w", p2p.ErrTxRejected, err)
 	}
 	if err = e.store.SavePending(next.Transactions()); err != nil {
 		return err
