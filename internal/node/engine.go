@@ -37,8 +37,8 @@ type TxStatus struct {
 }
 
 func (e *Engine) TransactionStatus(id ledger.Hash) TxStatus {
-	e.mu.Lock()
-	defer e.mu.Unlock()
+	e.mu.RLock()
+	defer e.mu.RUnlock()
 	h, active, found := e.chain.FindTx(id)
 	if active {
 		b := h.Hash()
@@ -59,7 +59,7 @@ type MineRequest struct {
 	Capacity        int
 }
 type Engine struct {
-	mu      sync.Mutex
+	mu      sync.RWMutex
 	chain   *chain.Chain
 	pool    *mempool.Pool
 	store   *storage.Store
@@ -100,8 +100,8 @@ func (e *Engine) Close() error {
 	return e.store.Close()
 }
 func (e *Engine) Status() Status {
-	e.mu.Lock()
-	defer e.mu.Unlock()
+	e.mu.RLock()
+	defer e.mu.RUnlock()
 	tip := e.chain.Tip().Header
 	return Status{tip.Height, tip.Hash(), e.pool.Len(), e.cancel != nil, e.lastErr}
 }
@@ -110,8 +110,8 @@ func (e *Engine) Funds(address string) (Funds, error) {
 	if !ledger.ValidAddress(address) {
 		return f, errors.New("invalid address")
 	}
-	e.mu.Lock()
-	defer e.mu.Unlock()
+	e.mu.RLock()
+	defer e.mu.RUnlock()
 	for _, o := range e.chain.Coins() {
 		if o.Address == address {
 			if f.Confirmed > math.MaxInt64-o.Amount {
@@ -142,21 +142,21 @@ func cloneBlock(b ledger.Block) ledger.Block {
 	return b
 }
 func (e *Engine) HasBlock(h ledger.Hash) bool {
-	e.mu.Lock()
-	defer e.mu.Unlock()
+	e.mu.RLock()
+	defer e.mu.RUnlock()
 	_, ok := e.chain.Get(h)
 	return ok
 }
 func (e *Engine) Block(h ledger.Hash) (ledger.Block, bool) {
-	e.mu.Lock()
-	defer e.mu.Unlock()
+	e.mu.RLock()
+	defer e.mu.RUnlock()
 	b, ok := e.chain.Get(h)
 	return cloneBlock(b), ok
 }
 func (e *Engine) HasTx(h ledger.Hash) bool { _, ok := e.Tx(h); return ok }
 func (e *Engine) Tx(h ledger.Hash) (ledger.Transaction, bool) {
-	e.mu.Lock()
-	defer e.mu.Unlock()
+	e.mu.RLock()
+	defer e.mu.RUnlock()
 	return e.pool.Get(h)
 }
 func (e *Engine) AcceptTx(tx ledger.Transaction) error {
@@ -220,8 +220,8 @@ func (e *Engine) AcceptBlock(b ledger.Block) error {
 	return e.acceptLocked(cloneBlock(b))
 }
 func (e *Engine) Locator() []ledger.Hash {
-	e.mu.Lock()
-	defer e.mu.Unlock()
+	e.mu.RLock()
+	defer e.mu.RUnlock()
 	path := e.chain.Path(e.chain.Tip().Header.Hash())
 	out := []ledger.Hash{}
 	for i, step := len(path)-1, 1; i > 0; i -= step {
@@ -233,8 +233,8 @@ func (e *Engine) Locator() []ledger.Hash {
 	return append(out, path[0])
 }
 func (e *Engine) Inventory(locator []ledger.Hash) (p2p.Inventory, error) {
-	e.mu.Lock()
-	defer e.mu.Unlock()
+	e.mu.RLock()
+	defer e.mu.RUnlock()
 	known := map[ledger.Hash]bool{}
 	for _, h := range locator {
 		known[h] = true
@@ -256,10 +256,10 @@ func (e *Engine) Inventory(locator []ledger.Hash) (p2p.Inventory, error) {
 	return v, nil
 }
 func (e *Engine) Preview(q MineRequest) (mining.Preview, error) {
-	e.mu.Lock()
+	e.mu.RLock()
 	parent := e.chain.Tip().Header
 	entries := e.pool.Entries()
-	e.mu.Unlock()
+	e.mu.RUnlock()
 	_, info, err := mining.Build(parent, entries, q.Address, q.Policy, q.Capacity)
 	return info, err
 }
