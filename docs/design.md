@@ -44,7 +44,7 @@ UTXOChain 是一个用 Go 实现的区块链系统。三个节点各自维护账
 
 ### 1.2 分支切换
 
-设创世块为 G，区块 A 和 B 都以 G 为父块，区块 C 以 B 为父块。`TestChainFork` 依次构造以下情况。
+设创世块为 G，区块 A 和 B 都以 G 为父块，区块 C 以 B 为父块。[`TestChainFork`](../tests/chain_test.go) 依次构造以下情况。
 
 | 节点收到的区块 | 当前主链 | 处理结果 |
 | --- | --- | --- |
@@ -142,7 +142,7 @@ blockBytes ≤ 65,536
 
 [`Pool.Add`](../internal/mempool/pool.go) 在主链 UTXO 的基础上计入尚未确认的交易。若另一笔交易再次引用原来的 50，节点会拒绝它。如果引用的是新产生的 39，则两笔交易形成父子依赖，打包时必须先放入父交易。
 
-节点还会拒绝重复输入、非正数输出、金额溢出或输出总额大于输入总额的交易。`TestLedger` 在签名后改动输出金额，验证节点能识别签名与交易内容不一致的情况。
+节点还会拒绝重复输入、非正数输出、金额溢出或输出总额大于输入总额的交易。[`TestLedger`](../tests/ledger_test.go) 在签名后改动输出金额，验证节点能识别签名与交易内容不一致的情况。
 
 ### 3.3 交易池中的两份输出记录
 
@@ -193,7 +193,7 @@ if err == nil && ctx.Err() == nil && e.chain.Tip().Header == parent {
 
 关闭节点时，`Close` 先标记引擎关闭并发出取消信号，再释放写锁，等待所有后台挖矿任务返回后关闭数据库。等待前释放锁很重要，因为后台任务结束时仍需取得写锁来清理任务状态。
 
-并发测试 同时启动交易接收、竞争区块接收、挖矿和四组读取任务，随后将各条执行路径统一到高度 4 的分支。测试在重启前后都检查交易在高度 3 确认、交易池为空，且两个地址的余额分别为 190 和 10。
+[并发测试](../tests/engine_concurrent_test.go) 同时启动交易接收、竞争区块接收、挖矿和四组读取任务，随后将各条执行路径统一到高度 4 的分支。测试在重启前后都检查交易在高度 3 确认、交易池为空，且两个地址的余额分别为 190 和 10。
 
 ## 5 P2P 同步协议
 
@@ -281,7 +281,7 @@ TUI 维护当前节点下标 `index` 和切换计数 `gen`。从 A 切换到 B �
 2. 后续请求带上原标识和偏移量。客户端还会核对总数、已确认余额和本页长度。若翻页时快照标识已改变，服务端返回 `409`，客户端丢弃已有结果，从第一页重试一次。
 3. 查看全部输出时读到最后一页。付款时只要输入总额足以覆盖金额和手续费，就停止读取后续页。
 
-`TestFragmentedBalance` 将每轮的旧奖励拆成 50 笔小额输出。到高度 116 时，地址持有 5,751 个输出，余额为 5,800。完整 JSON 响应为 1,051,316 字节，超过 1 MiB 的消息上限。
+[`TestFragmentedBalance`](../tests/fragmented_balance_test.go) 将每轮的旧奖励拆成 50 笔小额输出。到高度 116 时，地址持有 5,751 个输出，余额为 5,800。完整 JSON 响应为 1,051,316 字节，超过 1 MiB 的消息上限。
 
 | 操作 | 明细请求数 | 结果 |
 | --- | ---: | --- |
@@ -388,7 +388,7 @@ C 再次离线期间，B 将交易打包到高度 2。C 重新连接 B 后补齐
 
 ### 8.3 同步完成的判据
 
-三节点集成脚本 使用独立进程、临时数据目录和动态分配的端口。脚本通过命令行操作节点，并轮询可观察的状态。图中的固定端口用于手动部署，自动测试无需预先启动节点。
+[三节点集成脚本](../tests/integration/three_nodes.py) 使用独立进程、临时数据目录和动态分配的端口。脚本通过命令行操作节点，并轮询可观察的状态。图中的固定端口用于手动部署，自动测试无需预先启动节点。
 
 | 等待目标 | 检查的字段 | 可以排除的误判 |
 | --- | --- | --- |
@@ -518,7 +518,7 @@ A | B = 111   →   {P, A, B}
 
 [`makeRoom`](../internal/mempool/eviction.go) 用精确有理数比较驱逐费率。它和打包策略的计量口径不同。交易池只计算交易本体，区块还要为每笔交易再计入 8 字节长度。撤销时先删除子交易输出并恢复它花掉的父输出，随后再撤销父交易，最终只恢复这组交易原先占用的输入。
 
-`TestDependencyAwareEviction` 构造一对手续费分别为 0 和 2 的父子交易，其余 254 笔各付 10。下表的每一行都从同一个满池状态开始。
+[`TestDependencyAwareEviction`](../tests/eviction_test.go) 构造一对手续费分别为 0 和 2 的父子交易，其余 254 笔各付 10。下表的每一行都从同一个满池状态开始。
 
 | 新交易 | 处理结果 | 最终笔数 |
 | --- | --- | ---: |
@@ -528,7 +528,7 @@ A | B = 111   →   {P, A, B}
 
 ### 9.8 满池打包性能
 
-`BenchmarkFullLine` 构造 256 笔首尾相接的零手续费交易，容量为 65,536 字节。每次调用 `mining.Compare` 比较两种策略，祖先法和默认方案均选入 239 笔。优化后用位集记录祖先，并在每轮选择后更新剩余手续费和字节数，减少重复遍历与内存分配。
+[`BenchmarkFullLine`](../tests/selection_cost_test.go) 构造 256 笔首尾相接的零手续费交易，容量为 65,536 字节。每次调用 `mining.Compare` 比较两种策略，祖先法和默认方案均选入 239 笔。优化后用位集记录祖先，并在每轮选择后更新剩余手续费和字节数，减少重复遍历与内存分配。
 
 | 代码版本 | 单次耗时中位数 | 每次累计分配 | 每次分配次数 |
 | --- | ---: | ---: | ---: |
@@ -545,15 +545,15 @@ A | B = 111   →   {P, A, B}
 
 | 功能 | 实现入口 | 对应测试 |
 | --- | --- | --- |
-| 链式结构与主链选择 | [chain/chain.go](../internal/chain/chain.go) · [chain/lookup.go](../internal/chain/lookup.go) | `TestChainFork` |
-| 区块校验 | [ledger/block.go](../internal/ledger/block.go) | `TestBlockClockWindow` |
-| 交易与交易池 | [ledger/transaction.go](../internal/ledger/transaction.go) · [mempool/pool.go](../internal/mempool/pool.go) | `TestLedger` |
-| 共识与挖矿 | [node/engine.go](../internal/node/engine.go) · [ledger/block.go](../internal/ledger/block.go) | `TestConcurrentAdmissionMiningAndReads` |
-| P2P 同步 | [p2p/peer.go](../internal/p2p/peer.go) · [node/http.go](../internal/node/http.go) | `TestDisappearingTx` |
-| 客户端付款 | [node/client.go](../internal/node/client.go) · [wallet/payment.go](../internal/wallet/payment.go) | `TestPaymentReceipt` |
-| 数据存储与恢复 | [storage/sqlite.go](../internal/storage/sqlite.go) · [storage/pending.go](../internal/storage/pending.go) | `TestRestart` |
-| 三节点部署 | [node/http.go](../internal/node/http.go) · [node/engine.go](../internal/node/engine.go) | `integration/three_nodes.py` |
-| 打包策略与回退 | [mining/compare.go](../internal/mining/compare.go) · [mining/template.go](../internal/mining/template.go) | `TestPolicyComparison` · `TestClusterFeeFloor` |
+| 链式结构与主链选择 | [chain/chain.go](../internal/chain/chain.go) · [chain/lookup.go](../internal/chain/lookup.go) | [TestChainFork](../tests/chain_test.go) |
+| 区块校验 | [ledger/block.go](../internal/ledger/block.go) | [TestBlockClockWindow](../tests/block_time_test.go) |
+| 交易与交易池 | [ledger/transaction.go](../internal/ledger/transaction.go) · [mempool/pool.go](../internal/mempool/pool.go) | [TestLedger](../tests/ledger_test.go) |
+| 共识与挖矿 | [node/engine.go](../internal/node/engine.go) · [ledger/block.go](../internal/ledger/block.go) | [TestConcurrentAdmissionMiningAndReads](../tests/engine_concurrent_test.go) |
+| P2P 同步 | [p2p/peer.go](../internal/p2p/peer.go) · [node/http.go](../internal/node/http.go) | [TestDisappearingTx](../tests/stale_inventory_test.go) |
+| 客户端付款 | [node/client.go](../internal/node/client.go) · [wallet/payment.go](../internal/wallet/payment.go) | [TestPaymentReceipt](../tests/receipt_test.go) |
+| 数据存储与恢复 | [storage/sqlite.go](../internal/storage/sqlite.go) · [storage/pending.go](../internal/storage/pending.go) | [TestRestart](../tests/storage_test.go) |
+| 三节点部署 | [node/http.go](../internal/node/http.go) · [node/engine.go](../internal/node/engine.go) | [integration/three_nodes.py](../tests/integration/three_nodes.py) |
+| 打包策略与回退 | [mining/compare.go](../internal/mining/compare.go) · [mining/template.go](../internal/mining/template.go) | [TestPolicyComparison](../tests/policy_compare_test.go) · [TestClusterFeeFloor](../tests/fee_floor_test.go) |
 
 ### 10.2 验证环境与复现命令
 
@@ -566,9 +566,9 @@ go test -race -mod=readonly -count=1 ./...
 python .\tests\integration\three_nodes.py .\bin\utxochain.exe
 ```
 
-本次验证中，静态检查通过，24 个顶层 Go 测试在竞态检测下全部通过。三节点集成脚本 使用临时目录和独立端口启动进程，四组检查均通过，覆盖邻居恢复、跨节点付款、分叉重组与命令行策略比较。
+本次验证中，静态检查通过，24 个顶层 Go 测试在竞态检测下全部通过。[三节点集成脚本](../tests/integration/three_nodes.py) 使用临时目录和独立端口启动进程，四组检查均通过，覆盖邻居恢复、跨节点付款、分叉重组与命令行策略比较。
 
-以下两条命令分别复现第 9 章的手续费对比和当前版本的满池性能基准。要对照历史版本，需在两个版本上使用相同的 `BenchmarkFullLine` 测试代码。
+以下两条命令分别复现第 9 章的手续费对比和当前版本的满池性能基准。要对照历史版本，需在两个版本上使用相同的 [BenchmarkFullLine](../tests/selection_cost_test.go) 测试代码。
 
 ```powershell
 go test -v -count=1 -run 'TestPolicyComparison|TestClusterFeeFloor' ./tests
