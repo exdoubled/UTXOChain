@@ -34,6 +34,11 @@ func (cfg *settings) compareCommand() *cobra.Command {
 	return cmd
 }
 
+// compareTable lists every transaction in each cluster. A dash means the policy
+// skipped it, so even transactions omitted by both policies stay visible.
+//
+// compareTable 按簇列出全部交易。短横线表示该策略未选入这笔交易，
+// 两种策略都跳过的交易也会保留在表中。
 func compareTable(out io.Writer, c mining.Comparison) error {
 	var buf bytes.Buffer
 	fmt.Fprintf(&buf, "Tip %s (height %d), capacity %d bytes\n\n", c.Tip, c.TipHeight, c.Capacity)

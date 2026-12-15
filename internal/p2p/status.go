@@ -8,7 +8,11 @@ import (
 	"time"
 )
 
-// PeerStatus describes this process's pull traffic to one configured neighbor.
+// PeerStatus separates the last contact from the last successful sync. Download
+// counts include objects that pass the hash check even if local admission fails.
+//
+// PeerStatus 区分最近一次联系和最近一次成功同步。
+// 下载计数包含通过哈希核对但未被本地接收的对象。
 type PeerStatus struct {
 	Address, State                           string
 	LastContact, LastSync, LastSuccess       time.Time `json:",omitzero"`
@@ -34,6 +38,10 @@ func (s *peerStats) observeResponse(reached bool) {
 	}
 }
 
+// Shutdown cancellation is local. Counting it as a failed sync would misreport the
+// peer's last result.
+//
+// 关闭节点引起的取消来自本地。把它计为失败会误报邻居最近一次同步的结果。
 func (s *peerStats) finish(err error) {
 	if errors.Is(err, context.Canceled) {
 		return
@@ -51,6 +59,10 @@ func (s *peerStats) finish(err error) {
 	}
 }
 
+// Status includes downloads from a round still in progress. Sync totals change only
+// when the round ends.
+//
+// Status 包含当前轮次已经完成的下载，同步成功或失败的次数要等本轮结束才更新。
 func (c Client) Status() PeerStatus {
 	s := c.stats
 	s.mu.Lock()

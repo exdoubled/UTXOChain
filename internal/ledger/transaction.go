@@ -1,4 +1,7 @@
-// Package ledger defines the consensus encoding and rules shared by every node.
+// Package ledger defines the consensus encoding and validation rules shared by all
+// nodes.
+//
+// ledger 包定义所有节点共用的共识编码与验证规则。
 package ledger
 
 import (
@@ -16,8 +19,15 @@ import (
 	"github.com/btcsuite/btcd/btcutil/base58"
 )
 
+// Hash stores 32 raw bytes. Text interfaces use 64 hexadecimal digits.
+//
+// Hash 保存 32 个原始字节，文本接口使用 64 位十六进制字符串。
 type Hash [32]byte
 
+// Digest applies SHA-256 twice to the encoded bytes, including for Merkle tree
+// parents.
+//
+// Digest 对编码后的字节连续执行两次 SHA-256，计算 Merkle 树父节点时也遵循这一规则。
 func Digest(data []byte) Hash               { first := sha256.Sum256(data); return sha256.Sum256(first[:]) }
 func (h Hash) String() string               { return hex.EncodeToString(h[:]) }
 func (h Hash) MarshalText() ([]byte, error) { return []byte(h.String()), nil }
@@ -33,10 +43,19 @@ const addressVersion byte = 0x42
 const MaxBlockBytes = 64 * 1024
 const Subsidy int64 = 50
 
+// Address uses this chain's version byte and the SHA-256 digest of the compressed
+// public key.
+//
+// Address 使用本链的版本字节和压缩公钥的 SHA-256 摘要生成地址。
 func Address(public []byte) string {
 	h := sha256.Sum256(public)
 	return base58.CheckEncode(h[:], addressVersion)
 }
+
+// ValidAddress checks the checksum, version and payload length. Ownership is
+// verified separately when spending.
+//
+// ValidAddress 检查校验和、版本和载荷长度。输出归属在花费时另行验证。
 func ValidAddress(s string) bool {
 	if len(s) > 64 {
 		return false
@@ -45,6 +64,10 @@ func ValidAddress(s string) bool {
 	return err == nil && v == addressVersion && len(payload) == 32
 }
 
+// Outpoint identifies one output. Two inputs may reference the same transaction as
+// long as their output indexes differ.
+//
+// Outpoint 唯一定位一笔输出。两个输入可以引用同一笔交易，前提是输出序号不同。
 type Outpoint struct {
 	TxID  Hash
 	Index uint32
@@ -57,14 +80,30 @@ type Output struct {
 	Address string
 	Amount  int64
 }
+
+// Transaction spends whole outputs. Any change must appear as a new output or the
+// difference becomes a fee.
+//
+// Transaction 会完整花掉所引用的输出。找零必须作为新输出列出，否则差额会成为手续费。
 type Transaction struct {
-	// Height is zero for ordinary transactions and positive for block rewards.
+	// Height is zero for ordinary payments and binds each reward to its block
+	// height.
+	// 普通交易的 Height 为零，奖励交易的 Height 必须与所在区块的高度一致。
 	Height  uint64
 	Inputs  []Input
 	Outputs []Output
 }
+
+// Coins maps each unspent output to its owner and amount at a particular point in
+// validation.
+//
+// Coins 记录某一验证阶段每笔未花费输出的归属和金额。
 type Coins map[Outpoint]Output
 
+// Clone also copies key and signature bytes so a caller can modify a snapshot after
+// the node releases its lock.
+//
+// Clone 同时复制公钥与签名字节，允许调用方在节点释放锁后独立修改快照。
 func (tx Transaction) Clone() Transaction {
 	tx.Inputs = slices.Clone(tx.Inputs)
 	tx.Outputs = slices.Clone(tx.Outputs)
@@ -82,6 +121,12 @@ func put64(b *bytes.Buffer, v uint64) {
 }
 func putBytes(b *bytes.Buffer, data []byte) { put64(b, uint64(len(data))); b.Write(data) }
 
+// All inputs sign the same encoding, including every public key. Omitting signatures
+// lets each signer work independently. The final ID and byte count include the
+// signatures.
+//
+// 所有输入签署同一份包含全部公钥的编码。签名本身不参与签名摘要，各方可以独立签名。
+// 计算最终交易编号和字节数时都要计入签名。
 func (tx Transaction) encode(signatures bool) []byte {
 	var b bytes.Buffer
 	b.WriteString("UTXOChain/tx/1")
@@ -106,7 +151,11 @@ func (tx Transaction) ID() Hash          { return Digest(tx.encode(true)) }
 func (tx Transaction) Size() int         { return len(tx.encode(true)) }
 func (tx Transaction) signingHash() Hash { return Digest(tx.encode(false)) }
 
-// Sign fills inputs owned by key. The caller first sets all public keys.
+// Sign fills inputs owned by key. Set all public keys first because adding one later
+// changes the digest for every input.
+//
+// Sign 只为该密钥对应的输入签名。必须先填好所有公钥，
+// 事后增加公钥会改变全部输入的签名摘要。
 func (tx *Transaction) Sign(key *btcec.PrivateKey) {
 	digest := tx.signingHash()
 	public := key.PubKey().SerializeCompressed()
@@ -116,6 +165,11 @@ func (tx *Transaction) Sign(key *btcec.PrivateKey) {
 		}
 	}
 }
+
+// OutputTotal rejects invalid addresses, nonpositive amounts and totals that would
+// overflow int64.
+//
+// OutputTotal 拒绝无效地址、非正金额以及总额超出 int64 范围的输出。
 func (tx Transaction) OutputTotal() (int64, error) {
 	if len(tx.Outputs) == 0 {
 		return 0, errors.New("missing outputs")
@@ -130,7 +184,10 @@ func (tx Transaction) OutputTotal() (int64, error) {
 	return total, nil
 }
 
-// Fee validates an ordinary transaction against a confirmed or candidate UTXO view.
+// Fee verifies ownership, signatures and value conservation against the supplied
+// UTXO view without consuming any inputs.
+//
+// Fee 在给定的 UTXO 视图上验证输出归属、签名和金额守恒，校验过程中不消耗输入。
 func (tx Transaction) Fee(coins Coins) (int64, error) {
 	if tx.Height != 0 || len(tx.Inputs) == 0 || tx.Size() > MaxBlockBytes {
 		return 0, errors.New("invalid ordinary transaction")
@@ -170,7 +227,10 @@ func (tx Transaction) Fee(coins Coins) (int64, error) {
 	return inputs - outputs, nil
 }
 
-// Apply updates a view after the caller has validated the transaction.
+// Apply consumes inputs and installs outputs in place. Call it only after validating
+// the transaction against the same view.
+//
+// Apply 直接在给定视图中消耗输入并加入新输出。调用前必须在同一视图上完成交易验证。
 func (tx Transaction) Apply(coins Coins) {
 	for _, in := range tx.Inputs {
 		delete(coins, in.Previous)
@@ -180,6 +240,11 @@ func (tx Transaction) Apply(coins Coins) {
 		coins[Outpoint{id, uint32(i)}] = out
 	}
 }
+
+// Reward creates the coinbase for height. The caller supplies the full payout,
+// including fees.
+//
+// Reward 为指定高度构造奖励交易。调用方传入的总额必须包含手续费。
 func Reward(height uint64, address string, amount int64) Transaction {
 	return Transaction{Height: height, Outputs: []Output{{address, amount}}}
 }

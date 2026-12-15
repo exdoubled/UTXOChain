@@ -15,12 +15,20 @@ import (
 	"utxochain/internal/wallet"
 )
 
+// Balance separates confirmed value from spendable value, which includes pending
+// change and excludes inputs reserved by pending payments.
+//
+// Balance 区分已确认余额和可用余额。可用余额计入未确认找零，
+// 并扣除待确认付款已经占用的输入。
 type Balance struct {
 	Confirmed int64
 	Spendable int64
 	UTXOs     int
 }
 
+// Funds pairs a confirmed balance with the spendable outputs from the same snapshot.
+//
+// Funds 提供同一快照下的已确认余额和可用输出列表。
 type Funds struct {
 	Confirmed int64
 	Available []wallet.Coin
@@ -40,7 +48,10 @@ type addressView struct {
 	snapshot ledger.Hash
 }
 
-// The caller holds e.mu for both balances. Summaries neither copy nor sort outputs.
+// Hold one read lock across both scans so a newly mined payment cannot affect only
+// one of the two totals.
+//
+// 两次遍历必须共用一次读锁，防止付款恰好被确认时只有一项余额反映了变化。
 func (e *Engine) addressViewLocked(address string, details bool) (addressView, error) {
 	var v addressView
 	for _, o := range e.chain.Unspent() {
@@ -68,6 +79,9 @@ func (e *Engine) addressViewLocked(address string, details bool) (addressView, e
 	return v, nil
 }
 
+// Balance computes totals without copying or sorting individual outputs.
+//
+// Balance 只计算汇总值，避免复制和排序每笔输出。
 func (e *Engine) Balance(address string) (Balance, error) {
 	if !ledger.ValidAddress(address) {
 		return Balance{}, errors.New("invalid address")
@@ -78,8 +92,11 @@ func (e *Engine) Balance(address string) (Balance, error) {
 	return v.Balance, err
 }
 
-// Retain just one immutable multi-page view. Validate its identity under
-// the read lock even on a cache hit, then sort new copies outside the lock.
+// A payment can change spendable outputs without moving the tip. Include ordered
+// pool IDs in the cache key and check it under the same lock as the tip.
+//
+// 新付款即使没有改变链头，也可能改变可用输出。缓存键必须包含有序的池内交易编号，
+// 并在读取链头的同一把锁下核对。
 func (e *Engine) outputs(address string) (*addressView, error) {
 	if !ledger.ValidAddress(address) {
 		return nil, errors.New("invalid address")
@@ -108,6 +125,10 @@ func (e *Engine) outputs(address string) (*addressView, error) {
 	return &v, nil
 }
 
+// Funds returns a private copy of the sorted outputs so callers cannot change a
+// cached page.
+//
+// Funds 返回有序输出的独立副本，防止调用方改动缓存中的分页数据。
 func (e *Engine) Funds(address string) (Funds, error) {
 	v, err := e.outputs(address)
 	if err != nil {
@@ -116,10 +137,16 @@ func (e *Engine) Funds(address string) (Funds, error) {
 	return Funds{Confirmed: v.Confirmed, Available: slices.Clone(v.coins)}, nil
 }
 
-// Old clients do not send an offset and cannot tell a page from a complete list.
+// Older clients have no cursor and would treat the first page as the entire wallet.
+// Reject oversized replies rather than silently truncating the balance details.
+//
+// 旧客户端没有分页游标，会把第一页误当作完整钱包。响应过大时要明确报错，
+// 避免静默截断余额明细。
 func (v *addressView) replyLegacy(w http.ResponseWriter) {
-	// A hex transaction ID alone takes 64 bytes. Bound the encoding work
-	// before checking the exact JSON size for smaller wallets.
+	// Each transaction ID alone takes 64 hex digits. This lower bound avoids a large
+	// allocation just to measure a reply we cannot send.
+	// 仅交易编号就占 64 个十六进制字符。先用这个下界排除必然超限的响应，
+	// 避免为了测量长度而分配大块内存。
 	if v.UTXOs <= p2p.MaxMessage/64 {
 		data, err := json.Marshal(Funds{Confirmed: v.Confirmed, Available: v.coins})
 		if err != nil {
@@ -175,11 +202,19 @@ func (c Client) Balance(ctx context.Context, address string) (v Balance, err err
 	return
 }
 
+// Funds fetches every page from one snapshot. If the snapshot changes twice during
+// pagination the caller receives an error.
+//
+// Funds 从同一快照读取全部分页。若分页过程中快照连续两次发生变化，调用方会收到错误。
 func (c Client) Funds(ctx context.Context, address string) (Funds, error) {
 	return c.funds(ctx, address, 0)
 }
 
-// A zero target requests all pages. Signing can stop once the largest outputs cover the payment.
+// A zero target requests all outputs. A payment can stop once the largest outputs
+// cover its amount and fee.
+//
+// 目标金额为零表示读取所有输出。付款时按金额从大到小取数，
+// 达到付款额与手续费之和后即可停止。
 func (c Client) funds(ctx context.Context, address string, target int64) (Funds, error) {
 	base := "/api/funds?address=" + url.QueryEscape(address)
 	var f Funds
@@ -196,6 +231,10 @@ func (c Client) funds(ctx context.Context, address string, target int64) (Funds,
 		var page fundsPage
 		if err := c.rpc.Request(ctx, "GET", path, nil, &page); err != nil {
 			var response *p2p.HTTPError
+			// Offsets refer to one sorted snapshot. A change may shift an output
+			// across page boundaries, so discard every earlier page before retrying.
+			// 偏移量只对原排序快照有效。输出可能因变化而跨页移动，
+			// 重试前必须丢弃所有旧页。
 			if !restarted && offset > 0 && errors.As(err, &response) && response.StatusCode == http.StatusConflict {
 				f = Funds{}
 				need = target

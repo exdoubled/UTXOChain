@@ -1,4 +1,6 @@
-// Package wallet creates local keys and prepares signed UTXO payments.
+// Package wallet manages local keys and signs UTXO payments before submission.
+//
+// wallet 包在本地管理密钥，并在提交前为 UTXO 交易签名。
 package wallet
 
 import (
@@ -20,6 +22,10 @@ type Coin struct {
 	Output ledger.Output
 }
 
+// Create stores an unencrypted test key under its address. Exclusive creation
+// protects any existing wallet file.
+//
+// Create 按地址保存未加密的测试密钥。以独占创建方式打开文件，避免覆盖已有钱包。
 func Create(dir string) (string, error) {
 	key, err := btcec.NewPrivateKey()
 	if err != nil {
@@ -45,6 +51,11 @@ func Create(dir string) (string, error) {
 	}
 	return address, nil
 }
+
+// Load verifies that the stored bytes encode a valid key for the requested address
+// before the caller signs a payment.
+//
+// Load 在签名前核对文件中的密钥编码是否有效，并确认密钥与请求的地址匹配。
 func Load(dir, address string) (*btcec.PrivateKey, error) {
 	if !ledger.ValidAddress(address) {
 		return nil, errors.New("invalid wallet address")
@@ -63,6 +74,11 @@ func Load(dir, address string) (*btcec.PrivateKey, error) {
 	}
 	return key, nil
 }
+
+// PaymentTotal validates the amount and fee before adding them so integer overflow
+// cannot reduce the required input value.
+//
+// PaymentTotal 在相加前检查付款金额和手续费，防止整数溢出导致所需输入金额变小。
 func PaymentTotal(to string, amount, fee int64) (int64, error) {
 	if !ledger.ValidAddress(to) || amount <= 0 || fee < 0 || amount > math.MaxInt64-fee {
 		return 0, errors.New("invalid payment")
@@ -70,7 +86,11 @@ func PaymentTotal(to string, amount, fee int64) (int64, error) {
 	return amount + fee, nil
 }
 
-// SortCoins keeps paged selection and local signing in the same largest-first order.
+// SortCoins orders larger outputs first. Breaking ties by outpoint gives paged
+// queries and local signing the same order even when map iteration changes.
+//
+// SortCoins 优先排列大额输出。金额相等时按输出点排序，
+// 使分页查询与本地签名的顺序不受映射遍历顺序影响。
 func SortCoins(coins []Coin) {
 	sort.Slice(coins, func(i, j int) bool {
 		if coins[i].Output.Amount != coins[j].Output.Amount {
@@ -84,6 +104,10 @@ func SortCoins(coins []Coin) {
 	})
 }
 
+// Pay selects distinct outputs owned by the key and returns any change to its
+// address. The caller's slice keeps its original order.
+//
+// Pay 选用该密钥拥有的不同输出，将找零退回原地址。调用方传入的切片仍保持原顺序。
 func Pay(key *btcec.PrivateKey, available []Coin, to string, amount, fee int64) (ledger.Transaction, error) {
 	var tx ledger.Transaction
 	need, err := PaymentTotal(to, amount, fee)

@@ -6,8 +6,11 @@ import (
 	"utxochain/internal/ledger"
 )
 
-// makeRoom removes the lowest-feerate transaction with all of its descendants.
-// The incoming transaction has already validated against the current UTXO view.
+// makeRoom compares each candidate together with all its descendants. Removing a
+// parent would also invalidate every spend that depends on it.
+//
+// makeRoom 把候选交易与全部后代作为一组比较费率。
+// 移除父交易会让所有依赖它的后续花费失去输入。
 func (p *Pool) makeRoom(incoming ledger.Transaction, fee int64) error {
 	type member struct {
 		parents   []int
@@ -33,7 +36,9 @@ func (p *Pool) makeRoom(incoming ledger.Transaction, fee int64) error {
 			members[i].protected = true
 		}
 	}
-	// All ancestors needed by the incoming transaction must survive.
+	// Walk backwards so protection reaches every ancestor in one pass. The incoming
+	// transaction has already been checked against these outputs.
+	// 按入池顺序反向遍历，一趟就能标记所有需要保留的祖先。新交易已基于这些输出通过校验。
 	for i := len(members) - 1; i >= 0; i-- {
 		if members[i].protected {
 			for _, parent := range members[i].parents {
@@ -74,7 +79,10 @@ func (p *Pool) makeRoom(incoming ledger.Transaction, fee int64) error {
 			case 1:
 				continue
 			case 0:
-				// Preserve more entries on a tie, then use a stable block-independent ID.
+				// On equal rates, evict fewer entries. The root ID breaks any
+				// remaining tie consistently across pool rebuilds.
+				// 费率相同时，优先选择需要移除的交易较少的一组。若仍相同，
+				// 按根交易编号决定，保证重建前后选择一致。
 				if len(group) > len(best) || (len(group) == len(best) && !ledger.LessHash(p.order[root], p.order[best[0]])) {
 					continue
 				}
@@ -86,7 +94,10 @@ func (p *Pool) makeRoom(incoming ledger.Transaction, fee int64) error {
 		return errors.New("transaction pool full: feerate must exceed an evictable package")
 	}
 
-	// Undo children before parents, so intermediate outputs disappear again.
+	// Undo children first. Restoring a child input after removing its parent would
+	// leave a spendable output with no producer.
+	// 先撤销子交易。如果先移除父交易，再恢复子交易的输入，
+	// 池中就会留下来源已经消失的可用输出。
 	for j := len(best) - 1; j >= 0; j-- {
 		id := p.order[best[j]]
 		tx := p.entries[id].Tx

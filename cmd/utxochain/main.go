@@ -1,3 +1,8 @@
+// Command utxochain runs a local node or connects to one as a client. Wallet keys
+// stay in the client directory when the target node changes.
+//
+// utxochain 既能启动本地节点，也能作为客户端连接节点。切换目标节点时，
+// 钱包密钥仍保留在客户端目录中。
 package main
 
 import (
@@ -138,6 +143,11 @@ func (cfg *settings) install(root *cobra.Command) {
 	block.AddCommand(cfg.minerCommand(true), cfg.compareCommand())
 	root.AddCommand(nodes, wallets, txs, chain, block, cfg.minerCommand(false))
 }
+
+// Share the policy and capacity flags so a preview uses the same selection rules as
+// mining. Each request takes its own pool snapshot.
+//
+// 预览与挖矿共用策略和容量参数，保证选取规则一致。每次请求都会重新获取交易池快照。
 func (cfg *settings) minerCommand(preview bool) *cobra.Command {
 	use, help := "mine ADDRESS", "Start one round of background mining"
 	if preview {

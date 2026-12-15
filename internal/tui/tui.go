@@ -1,4 +1,6 @@
 // Package tui provides a keyboard-operated client for three local nodes.
+//
+// tui 包提供可用键盘操作的终端客户端，支持三个本地节点。
 package tui
 
 import (
@@ -44,6 +46,10 @@ type actionMsg struct {
 	id               ledger.Hash
 }
 
+// Run assigns the three endpoints to keys 1 through 3 in the supplied order.
+// Switching nodes keeps the same local wallet directory.
+//
+// Run 按传入顺序将三个节点分配给按键 1 至 3。切换节点时继续使用同一个本地钱包目录。
 func Run(ctx context.Context, endpoints []string, dir, address string) error {
 	if len(endpoints) != 3 {
 		return fmt.Errorf("supply three node addresses")
@@ -125,6 +131,10 @@ func (m *model) insert(s string) {
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch v := msg.(type) {
 	case statusMsg:
+		// The previous node can reply after a switch. Ignore that generation so its
+		// reply cannot overwrite the current node or schedule another poll.
+		// 切换节点后，旧节点的响应可能才到达。丢弃旧轮次的消息，
+		// 避免覆盖当前节点状态或重复启动轮询。
 		if v.gen != m.gen {
 			return m, nil
 		}
@@ -146,6 +156,9 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if v.err != nil {
 			m.notice = v.err.Error()
 			if v.id != (ledger.Hash{}) {
+				// Keep the original transaction ID so confirming a retry cannot
+				// silently turn into a second payment.
+				// 保留原交易编号，防止用户确认重试时无意中又发起一笔付款。
 				m.retry = v.id
 				m.notice = "请核对原交易 " + v.id.String() + "\n" + m.notice
 			}

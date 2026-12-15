@@ -22,6 +22,11 @@ func reply(w http.ResponseWriter, status int, v any) {
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(v)
 }
+
+// Accept a single JSON value per request. A second value would otherwise be ignored
+// even though the caller sent more data.
+//
+// 每个请求只接受一个 JSON 值，避免解码器只处理第一个值而忽略调用方追加的内容。
 func decode(w http.ResponseWriter, r *http.Request, v any) bool {
 	r.Body = http.MaxBytesReader(w, r.Body, p2p.MaxMessage)
 	decoder := json.NewDecoder(r.Body)
@@ -44,6 +49,10 @@ func requestHash(w http.ResponseWriter, r *http.Request) (ledger.Hash, bool) {
 	}
 	return h, true
 }
+
+// Handler exposes the node API without starting the background peer loops.
+//
+// Handler 提供节点的 HTTP 接口，不启动后台邻居同步任务。
 func (e *Engine) Handler() http.Handler {
 	return e.handler(nil)
 }
@@ -79,6 +88,9 @@ func (e *Engine) handler(peers []p2p.Client) http.Handler {
 			return
 		}
 		if err := e.AcceptTx(tx); err != nil {
+			// Clients may clear a new payment receipt on a definite rejection. A
+			// local write failure must remain distinguishable from that case.
+			// 新付款被明确拒绝时，客户端可以清除回执。本地写盘失败必须与这种情况区分开。
 			if errors.Is(err, p2p.ErrTxRejected) {
 				http.Error(w, err.Error(), http.StatusBadRequest)
 			} else {
@@ -167,7 +179,11 @@ func (e *Engine) handler(peers []p2p.Client) http.Handler {
 	return m
 }
 
-// Serve runs a loopback node and periodically reconciles inventories with each configured neighbor.
+// Serve runs a loopback node. Each distinct neighbor has its own sequential sync
+// loop so a slow peer cannot delay another peer's next round.
+//
+// Serve 启动回环地址上的节点。每个不同的邻居都有独立的串行同步循环，
+// 慢邻居不会阻塞其他邻居的轮询。
 func Serve(ctx context.Context, dir, listen string, peers []string) error {
 	local, err := p2p.Connect(listen)
 	if err != nil {
@@ -227,6 +243,10 @@ func Serve(ctx context.Context, dir, listen string, peers []string) error {
 	case <-ctx.Done():
 	case err = <-result:
 	}
+	// Stop outbound sync before closing the engine. In-flight requests may still
+	// need the database while the server drains.
+	// 关闭引擎前先停止向邻居发起同步。服务器等待在途请求结束时，
+	// 这些请求仍可能需要访问数据库。
 	stop()
 	shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()

@@ -1,4 +1,7 @@
-// Package mining selects valid transaction packages and assembles PoW candidates.
+// Package mining selects transactions and assembles candidate blocks for proof of
+// work.
+//
+// mining 包选择交易并组装候选块，供矿工搜索工作量证明。
 package mining
 
 import (
@@ -12,14 +15,21 @@ import (
 	"utxochain/internal/mempool"
 )
 
+// Eight entries cap exhaustive search at 256 subsets per cluster. Larger clusters
+// contribute greedy prefixes, which can miss a useful combination.
+//
+// 每簇最多对八笔交易做精确枚举，对应至多 256 个子集。更大的簇只保留贪心选择的前缀，
+// 可能遗漏有价值的组合。
 const exactClusterLimit = 8
 
 type item struct {
-	entry     mempool.Entry
-	id        ledger.Hash
-	cost      int
-	parents   []int
-	ancestors []uint64 // inclusive, in pool admission order
+	entry   mempool.Entry
+	id      ledger.Hash
+	cost    int
+	parents []int
+	// Each bit names one pool position. The set includes the transaction itself.
+	// 每一位对应一个入池序号，集合中也包含交易自身。
+	ancestors []uint64
 }
 
 func (it *item) includes(j int) bool {
@@ -47,8 +57,9 @@ func items(ctx context.Context, entries []mempool.Entry) ([]item, [][]int, error
 		if err := ctx.Err(); err != nil {
 			return nil, nil, err
 		}
-		// Pool admission places every parent before its children. A union
-		// counts shared ancestors only once even across multiple paths.
+		// Parents precede their children. Unioning their bitsets counts a shared
+		// ancestor only once, even across multiple paths.
+		// 父交易先于子交易入池。合并父交易的位集后，多条路径指向的同一祖先只会计入一次。
 		members := make([]uint64, (len(entries)+63)/64)
 		members[i/64] = uint64(1) << uint(i%64)
 		all[i].entry = e
@@ -88,6 +99,12 @@ func items(ctx context.Context, entries []mempool.Entry) ([]item, [][]int, error
 	}
 	return all, groups, nil
 }
+
+// Compare fee rates by cross multiplication. Both halves of each product matter
+// because a fee times a byte count can overflow 64 bits.
+//
+// 交叉相乘比较费率。手续费与字节数的乘积可能超过 64 位，
+// 因此必须同时比较乘积的高位和低位。
 func denser(a, b choice) bool {
 	ah, al := bits.Mul64(uint64(a.fee), uint64(b.size))
 	bh, bl := bits.Mul64(uint64(b.fee), uint64(a.size))
@@ -100,8 +117,11 @@ func denser(a, b choice) bool {
 	return a.size < b.size
 }
 
-// Each package starts with the transaction and every distinct ancestor.
-// Subtract each selected member exactly once from all packages containing it.
+// Each package starts with all distinct ancestors. Once selected, a member must be
+// subtracted from every package that still counts it.
+//
+// 每个候选包初始包含所有去重后的祖先。一笔交易入选后，
+// 每个仍包含它的候选包都要扣除它的费用和大小。
 func greedy(ctx context.Context, all []item, group []int, budget int) ([]choice, error) {
 	remaining := make([]choice, len(all))
 	for _, i := range group {
@@ -142,7 +162,9 @@ func greedy(ctx context.Context, all []item, group []int, budget int) ([]choice,
 				}
 			}
 		}
-		// These prefixes share one append-only order until selection is complete.
+		// Every prefix shares the same backing array. Sorting one in place would
+		// also reorder previously saved choices.
+		// 所有前缀共用底层数组。原地排序其中一个前缀，也会改变先前保存的候选顺序。
 		out = append(out, current)
 	}
 	return out, nil
@@ -190,7 +212,11 @@ type state struct {
 	picked      []int
 }
 
-// Keep only combinations for which a larger budget buys a better result.
+// combine can discard a state if another uses fewer bytes and scores at least
+// as well. Independent clusters allow the same later choices in the space left over.
+//
+// combine 剪枝时，若另一方案占用字节更少且得分不低，就可以丢弃当前方案。
+// 各簇相互独立，换用更省空间的方案后，原本能选的后续组合仍然放得下。
 func combine(ctx context.Context, states []*state, opts []choice, budget int, bySize map[int]state) ([]*state, error) {
 	clear(bySize)
 	for _, prev := range states {
@@ -215,8 +241,9 @@ func combine(ctx context.Context, states []*state, opts []choice, budget int, by
 		sizes = append(sizes, s)
 	}
 	sort.Ints(sizes)
-	// All candidates have been scored. Keep only winning links and skip
-	// the empty option when reconstructing the selected packages.
+	// All reads from states are complete. Reuse its slice and bypass empty choices
+	// so reconstruction follows only groups that contributed transactions.
+	// 旧状态已经读完，可以复用切片。跳过空选项后，回溯时只需访问实际选入交易的簇。
 	out := states[:0]
 	for _, s := range sizes {
 		v := bySize[s]
@@ -232,6 +259,10 @@ func combine(ctx context.Context, states []*state, opts []choice, budget int, by
 	return out, nil
 }
 
+// Preview lists ordinary transaction IDs in block order. Bytes includes the header
+// and reward as well.
+//
+// Preview 按区块顺序列出普通交易编号。Bytes 还包含区块头和奖励交易占用的空间。
 type Preview struct {
 	Policy       string
 	Transactions []ledger.Hash
@@ -239,7 +270,9 @@ type Preview struct {
 	Bytes        int
 }
 
-// Preserve the cluster choice on equal fees, including its tie-breaking rules.
+// Equal fees preserve the cluster policy's own tie-breaking rules.
+//
+// 手续费相同时保留分簇策略的结果，沿用它对同额方案的取舍。
 func preferred(ancestor, cluster Preview) Preview {
 	if ancestor.Fees > cluster.Fees {
 		return ancestor
@@ -247,10 +280,19 @@ func preferred(ancestor, cluster Preview) Preview {
 	return cluster
 }
 
+// Build assembles a candidate from entries in admission order. Capacity covers the
+// whole encoded block, including its reward.
+//
+// Build 根据按入池顺序排列的交易组装候选块。容量限制适用于包含奖励交易在内的整个编码区
+// 块。
 func Build(parent ledger.Header, entries []mempool.Entry, address, policy string, capacity int) (ledger.Block, Preview, error) {
 	return BuildContext(context.Background(), parent, entries, address, policy, capacity)
 }
 
+// PreviewContext applies the same fallback as Build without constructing a Merkle
+// tree.
+//
+// PreviewContext 使用与 Build 相同的回退规则，预览时省去构造 Merkle 树的开销。
 func PreviewContext(ctx context.Context, parent ledger.Header, entries []mempool.Entry, address, policy string, capacity int) (Preview, error) {
 	t, err := prepare(ctx, parent, entries, address, policy, capacity)
 	if err != nil {
@@ -277,6 +319,11 @@ func (t template) pick(ctx context.Context, policy string) ([]int, Preview, erro
 	return indices, info, nil
 }
 
+// BuildContext assembles an unmined block. The caller must keep entries immutable
+// while the block references their transaction data.
+//
+// BuildContext 组装尚未挖矿的区块。只要区块仍引用输入条目中的交易数据，
+// 调用方就必须保持这些条目只读。
 func BuildContext(ctx context.Context, parent ledger.Header, entries []mempool.Entry, address, policy string, capacity int) (ledger.Block, Preview, error) {
 	t, err := prepare(ctx, parent, entries, address, policy, capacity)
 	if err != nil {
@@ -286,7 +333,9 @@ func BuildContext(ctx context.Context, parent ledger.Header, entries []mempool.E
 	if err != nil {
 		return ledger.Block{}, Preview{}, err
 	}
-	// Build the Merkle tree only for the winning template.
+	// Only the winning selection needs a Merkle root. Its fees also change the
+	// reward transaction ID.
+	// 只为最终选中的方案计算 Merkle 根。该方案的手续费也会改变奖励交易的编号。
 	b := t.base
 	b.Transactions = make([]ledger.Transaction, 1, len(indices)+1)
 	b.Transactions[0] = t.base.Transactions[0].Clone()
@@ -308,8 +357,12 @@ type template struct {
 	budget int
 }
 
-// Exact groups cover every feasible choice. Only a greedy group competing
-// with other groups can lose a useful prefix under the remaining byte budget.
+// Exact enumeration covers every feasible subset. With one large cluster, greedy
+// already uses the full budget. Only competing clusters can make a skipped subset
+// preferable to a saved prefix.
+//
+// 精确枚举覆盖全部可行子集。只有一个大簇时，贪心算法已按全部预算选取交易。
+// 多个簇竞争空间时，被跳过的子集才可能优于已保存的前缀。
 func (t template) needsBaseline() bool {
 	if len(t.groups) < 2 {
 		return false
@@ -392,10 +445,14 @@ func (t template) selectTransactions(ctx context.Context, policy string) ([]int,
 			indices = append(indices, s.picked...)
 		}
 	}
-	// Pool admission order always places parents before their children.
+	// Reconstructing across clusters loses the original order. Sorting pool
+	// positions puts every parent back before its children.
+	// 跨簇回溯会打乱原有顺序。按入池序号排序后，父交易重新排在子交易之前。
 	sort.Ints(indices)
 	info.Policy = policy
-	// The fixed-width reward amount does not change the base block's size.
+	// Adding fees changes the reward amount but its fixed-width encoding keeps the
+	// reserved byte count valid.
+	// 计入手续费会改变奖励金额，但金额字段采用定长编码，预留的字节数仍然有效。
 	info.Bytes = t.base.Size()
 	info.Transactions = make([]ledger.Hash, 0, len(indices))
 	for _, i := range indices {

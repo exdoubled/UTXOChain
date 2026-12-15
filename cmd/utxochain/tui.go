@@ -5,6 +5,11 @@ import (
 	"utxochain/internal/tui"
 )
 
+// The order of the three endpoints fixes the mapping to keys 1, 2 and 3. Only the
+// first default endpoint follows --node.
+//
+// 三个地址的顺序决定按键 1、2、3 对应的节点。使用默认列表时，
+// 只有第一个地址随 --node 改变。
 func (cfg *settings) tuiCommand() *cobra.Command {
 	var peers []string
 	var address string

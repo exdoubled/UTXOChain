@@ -14,9 +14,17 @@ import (
 	"utxochain/internal/wallet"
 )
 
-// Client is used by both the CLI and the terminal UI. Signing keys stay in the caller's wallet.
+// Client serves both the CLI and the terminal UI. Only signed transactions cross the
+// node interface. Signing keys stay in the local wallet.
+//
+// Client 供命令行和终端界面共用。付款时只把已签名交易发给节点，
+// 签名密钥始终保留在本地钱包中。
 type Client struct{ rpc p2p.Client }
 
+// Dial prepares an HTTP client for a loopback address. The first request establishes
+// reachability.
+//
+// Dial 为回环地址创建 HTTP 客户端，实际能否连接要到首次请求时才知道。
 func Dial(address string) (Client, error) { c, err := p2p.Connect(address); return Client{c}, err }
 func (c Client) Status(ctx context.Context) (v Status, err error) {
 	err = c.rpc.Request(ctx, "GET", "/api/status", nil, &v)
@@ -26,17 +34,28 @@ func (c Client) Peers(ctx context.Context) (v []p2p.PeerStatus, err error) {
 	err = c.rpc.Request(ctx, "GET", "/api/peers", nil, &v)
 	return
 }
+
+// Send resumes an unresolved request with the same payment details. Repeating a
+// payment after its receipt is cleared starts a new transfer.
+//
+// Send 会恢复付款参数相同且结果未明的请求。回执清理后再执行相同操作，会发起新的转账。
 func (c Client) Send(ctx context.Context, dir, from, to string, amount, fee int64) (ledger.Hash, error) {
 	return c.Submit(ctx, dir, wallet.Payment{From: from, To: to, Amount: amount, Fee: fee}, ledger.Hash{})
 }
 
-// Submit resumes an unresolved payment before considering a new set of inputs.
-// A UI retry pins the ID even if another process already cleared the receipt.
+// Submit reuses a saved signed transaction before selecting inputs. A UI retry pins
+// the original ID even if another process has cleared the receipt.
+//
+// Submit 优先复用已保存的签名交易，避免重新选取输入。即使其他进程已清除回执，
+// 界面重试仍会核对原交易编号。
 func (c Client) Submit(ctx context.Context, dir string, p wallet.Payment, retry ledger.Hash) (ledger.Hash, error) {
 	key, err := wallet.Load(dir, p.From)
 	if err != nil {
 		return retry, err
 	}
+	// Payments to different recipients can still compete for the same inputs, so the
+	// lock belongs to the sender.
+	// 付给不同收款人的交易也可能选中同一笔输入，因此按付款地址加锁。
 	lock, err := filelock.Acquire(filepath.Join(dir, p.From+".lock"))
 	if err != nil {
 		return retry, err
@@ -76,6 +95,10 @@ func (c Client) Submit(ctx context.Context, dir string, p wallet.Payment, retry 
 	id := tx.ID()
 	if err = c.broadcast(ctx, tx, saved); err != nil {
 		var response *p2p.HTTPError
+		// A rejection on retry cannot tell us whether the first submission
+		// succeeded. Keep that receipt until the original transaction is accounted
+		// for.
+		// 重试被拒绝无法证明首次提交也失败了。在查清原交易状态前，需要保留回执。
 		if !saved && errors.As(err, &response) && response.StatusCode == http.StatusBadRequest {
 			return ledger.Hash{}, errors.Join(err, p.Clear(dir))
 		}
@@ -111,6 +134,11 @@ func (c Client) Preview(ctx context.Context, q MineRequest) (v mining.Preview, e
 	err = c.rpc.Request(ctx, "POST", "/api/preview", q, &v)
 	return
 }
+
+// Mine acknowledges the start of a background job. Check node status for its
+// eventual result.
+//
+// Mine 仅确认后台任务已启动，最终结果需要查询节点状态。
 func (c Client) Mine(ctx context.Context, q MineRequest) error {
 	return c.rpc.Request(ctx, "POST", "/api/mine", q, nil)
 }

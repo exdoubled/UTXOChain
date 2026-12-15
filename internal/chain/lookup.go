@@ -4,10 +4,17 @@ import "utxochain/internal/ledger"
 
 type txLocation struct {
 	lowest ledger.Hash
-	active []ledger.Hash // oldest to newest
+	// Keep active confirmations in height order so a reorg can remove them from the
+	// end.
+	// 主链确认记录按高度升序存放，重组时可以从末尾依次移除。
+	active []ledger.Hash
 }
 
-// indexChange runs only after successful persistence, also during startup replay.
+// indexChange runs after persistence succeeds and during replay. Remove old
+// confirmations first because a transaction may appear on both branches.
+//
+// indexChange 在持久化成功后以及重放时更新索引。同一笔交易可能同时出现在两条分支上，
+// 因此要先移除旧分支的确认记录。
 func (c *Chain) indexChange(id ledger.Hash, change Change) {
 	for _, tx := range change.Block.Transactions {
 		key := tx.ID()
@@ -36,7 +43,11 @@ func (c *Chain) indexChange(id ledger.Hash, change Change) {
 	}
 }
 
-// FindTx prefers the latest active confirmation, then the lowest known block hash.
+// FindTx prefers the latest active confirmation. If only side branches contain the
+// transaction, the smallest block hash breaks the tie deterministically.
+//
+// FindTx 优先返回最近一次主链确认。交易只出现在侧链时，选取哈希最小的区块，
+// 保证查询结果稳定。
 func (c *Chain) FindTx(id ledger.Hash) (block ledger.Header, active, found bool) {
 	loc, ok := c.txIndex[id]
 	if !ok {

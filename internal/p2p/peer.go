@@ -1,4 +1,6 @@
-// Package p2p exchanges validated block and transaction inventories between local peers.
+// Package p2p exchanges block and transaction inventories between local peers.
+//
+// p2p 包负责本机节点间的区块和交易清单交换。
 package p2p
 
 import (
@@ -19,15 +21,25 @@ import (
 	"utxochain/internal/ledger"
 )
 
+// Inventory describes one page of missing blocks. A final page may also advertise
+// pending transactions in dependency order.
+//
+// Inventory 表示一页待同步区块。最后一页还可以按依赖顺序列出待确认交易。
 type Inventory struct {
 	Blocks, Transactions []ledger.Hash
 	More                 bool
 }
 
-// ErrTxRejected marks a transaction the local mempool cannot currently admit.
-// Other AcceptTx failures indicate a failed sync and must reach the caller.
+// ErrTxRejected marks a payment that does not fit the local pool. Sync can skip it,
+// but must propagate storage failures.
+//
+// ErrTxRejected 标记当前无法入池的付款。同步可以跳过这笔交易，但必须报告存储故障。
 var ErrTxRejected = errors.New("transaction rejected")
 
+// Local is the node state used by Sync. Downloaded objects go through the same
+// admission rules as local submissions.
+//
+// Local 提供 Sync 所需的节点状态。下载的区块和交易与本地提交的对象遵循同一套接收规则。
 type Local interface {
 	Locator() []ledger.Hash
 	HasBlock(ledger.Hash) bool
@@ -38,6 +50,10 @@ type Local interface {
 
 const MaxMessage = 1024 * 1024
 
+// Client keeps a cursor and counters for one peer. Copies share this state across
+// synchronization rounds.
+//
+// Client 为单个邻居维护游标和计数器。客户端副本共享这些状态，便于跨轮次续传。
 type Client struct {
 	Base   string
 	http   *http.Client
@@ -45,6 +61,10 @@ type Client struct {
 	stats  *peerStats
 }
 
+// Connect normalizes a numeric loopback endpoint so equivalent address forms can be
+// deduplicated before polling.
+//
+// Connect 规范化数字形式的回环地址，便于轮询前合并同一端点的不同写法。
 func Connect(address string) (Client, error) {
 	if !strings.Contains(address, "://") {
 		address = "http://" + address
@@ -67,6 +87,10 @@ func Connect(address string) (Client, error) {
 
 var transport = &http.Transport{DialContext: (&net.Dialer{Timeout: 3 * time.Second}).DialContext, IdleConnTimeout: 30 * time.Second}
 
+// HTTPError preserves the status code so callers can distinguish a missing object
+// from a failed request.
+//
+// HTTPError 保留状态码，让调用方可以区分对象已消失和其他请求失败。
 type HTTPError struct {
 	StatusCode      int
 	Status, Message string
@@ -74,6 +98,10 @@ type HTTPError struct {
 
 func (e *HTTPError) Error() string { return e.Status + ": " + e.Message }
 
+// Request records reachability separately from the operation result. Even an HTTP
+// error response proves the peer answered.
+//
+// Request 分开记录连接状态与操作结果。即使 HTTP 状态码表示错误，收到响应也说明邻居可达。
 func (c Client) Request(ctx context.Context, method, path string, in, out any) error {
 	var body io.Reader
 	if in != nil {
@@ -92,6 +120,9 @@ func (c Client) Request(ctx context.Context, method, path string, in, out any) e
 	}
 	resp, err := c.http.Do(req)
 	if err != nil {
+		// Local cancellation tells us nothing about the peer. A timeout counts
+		// as a failed request.
+		// 本地主动取消请求时，无法据此判断邻居是否在线。请求超时则按失败处理。
 		if !errors.Is(ctx.Err(), context.Canceled) {
 			c.stats.observeResponse(false)
 		}
@@ -118,10 +149,17 @@ func (c Client) Request(ctx context.Context, method, path string, in, out any) e
 
 const PageSize = 32
 
-// Sync follows the peer's active branch in bounded pages, then imports its pool in admission order.
+// Sync follows the peer's active branch in bounded pages, then imports its pool in
+// admission order. Each downloaded object is checked against its advertised hash.
+//
+// Sync 分页跟进邻居的主链，再按入池顺序同步待确认交易。
+// 每个下载对象都要与清单中的哈希核对。
 func (c Client) Sync(ctx context.Context, local Local) (result error) {
 	defer func() { c.stats.finish(result) }()
 	locator := local.Locator()
+	// A downloaded fork may still be shorter than our main chain. Remember its last
+	// block or the next round could request the same page again.
+	// 刚下载的分支可能仍短于本地主链。记住该分支的最后一个块，避免下一轮重复请求同一页。
 	if last := c.cursor.Load(); last != nil && local.HasBlock(*last) {
 		locator = append([]ledger.Hash{*last}, locator...)
 	}
@@ -165,7 +203,10 @@ func (c Client) Sync(ctx context.Context, local Local) (result error) {
 			}
 			var tx ledger.Transaction
 			if err := c.Request(ctx, "GET", "/peer/tx/"+id.String(), nil, &tx); err != nil {
-				// Confirmation or eviction can invalidate an advertised pool entry.
+				// A transaction can be mined or evicted between listing and fetching
+				// it. A missing entry must not hide the rest of the page.
+				// 从获取清单到下载交易之间，交易可能已被打包或驱逐。
+				// 单笔交易消失不应妨碍获取本页其余交易。
 				var response *HTTPError
 				if errors.As(err, &response) && response.StatusCode == http.StatusNotFound {
 					continue
@@ -176,7 +217,9 @@ func (c Client) Sync(ctx context.Context, local Local) (result error) {
 				return errors.New("wrong transaction in response")
 			}
 			c.stats.transactions.Add(1)
-			// Different chain tips may legitimately make a neighbor's transaction inapplicable.
+			// Different tips can make a valid peer transaction temporarily
+			// inapplicable here.
+			// 两端链头不同，邻居认可的交易在本地可能暂时无法入池。
 			if err := local.AcceptTx(tx); err != nil && !errors.Is(err, ErrTxRejected) {
 				return fmt.Errorf("accept peer transaction %s: %w", id, err)
 			}

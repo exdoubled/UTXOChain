@@ -1,4 +1,7 @@
-// Package storage stores validated blocks and the active UTXO set in SQLite.
+// Package storage persists block history, active UTXOs and pending transactions in
+// SQLite.
+//
+// storage 包使用 SQLite 保存区块历史、主链未花费输出和待确认交易。
 package storage
 
 import (
@@ -16,6 +19,11 @@ import (
 	"utxochain/internal/ledger"
 )
 
+// Store tracks the last committed block sequence and pool revision. The node
+// serializes writes to keep those counters in sync with SQLite.
+//
+// Store 记录最近提交的区块序号和交易池版本。节点串行执行写入，
+// 使两个计数与 SQLite 保持一致。
 type Store struct {
 	db           *sql.DB
 	close        func() error
@@ -23,8 +31,16 @@ type Store struct {
 	poolRevision int64
 }
 
+// Close releases the database and directory lock once. Repeated calls cannot release
+// a later owner's lock.
+//
+// Close 只释放一次数据库连接与目录锁。重复调用不会误释放后续持有者的锁。
 func (s *Store) Close() error { return s.close() }
 
+// Open takes exclusive ownership of the directory and checks the stored chain
+// against replay. An initialization failure releases ownership before returning.
+//
+// Open 独占数据目录，通过重放核对已保存的链。初始化失败时，返回前会释放目录锁。
 func Open(dir string) (*Store, *chain.Chain, error) {
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		return nil, nil, err
@@ -69,6 +85,9 @@ func (s *Store) initialize() (*chain.Chain, error) {
 	if err != nil {
 		return nil, err
 	}
+	// Replay by arrival order. Equal-height forks keep the first tip seen, so
+	// sorting by height alone could select a different chain after restart.
+	// 按接收顺序重放。等高分叉保留先到的链头，只按高度排序可能导致重启后选出不同的主链。
 	rows, err := tx.Query("SELECT seq,hash,body,undo FROM blocks ORDER BY seq")
 	if err != nil {
 		return nil, err
@@ -170,6 +189,11 @@ func (s *Store) initialize() (*chain.Chain, error) {
 	}
 	return c, tx.Commit()
 }
+
+// Undo entries come from map iteration. Order can vary, but the same outpoint must
+// never appear twice.
+//
+// 撤销记录来自映射遍历，顺序可能变化，但同一输出点不能重复出现。
 func sameEntries(a, b []chain.Entry) bool {
 	if len(a) != len(b) {
 		return false
@@ -188,11 +212,21 @@ func sameEntries(a, b []chain.Entry) bool {
 	return len(expected) == 0
 }
 
+// Save omits pool reconciliation. Use SaveBlock when switching branches can return
+// payments to the pool or change existing entries.
+//
+// Save 不传入重建后的交易池。切换分支可能让交易重新入池或影响现有条目时，
+// 应使用 SaveBlock。
 func (s *Store) Save(change chain.Change) error {
 	return s.SaveBlock(change, nil)
 }
 
-// SaveBlock commits an optional reconciled pool snapshot together with a change of branch.
+// SaveBlock commits the block, active path, UTXO changes and reconciled pool
+// together. A nil pool leaves the stored pool untouched. A pointer to an empty slice
+// clears it.
+//
+// SaveBlock 将区块、主链路径、UTXO 变化与重建后的交易池一并提交。
+// 传入 nil 保留原交易池，传入空切片的指针则清空交易池。
 func (s *Store) SaveBlock(change chain.Change, pending *[]ledger.Transaction) error {
 	body, err := json.Marshal(change.Block)
 	if err != nil {
@@ -207,7 +241,9 @@ func (s *Store) SaveBlock(change chain.Change, pending *[]ledger.Transaction) er
 		return err
 	}
 	defer tx.Rollback()
-	// An explicit sequence detects a second process trying to write from a stale snapshot.
+	// A stale writer can have the right block sequence but an outdated pool if a
+	// payment arrived since its last read.
+	// 上次读取后若又有付款入池，写入方持有的区块序号可能仍然正确，交易池版本却已经过期。
 	var revision int64
 	if err = tx.QueryRow("SELECT revision FROM pending WHERE id=1").Scan(&revision); err != nil {
 		return err
