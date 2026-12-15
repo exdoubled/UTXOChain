@@ -165,6 +165,11 @@ func (c Client) Sync(ctx context.Context, local Local) (result error) {
 			}
 			var tx ledger.Transaction
 			if err := c.Request(ctx, "GET", "/peer/tx/"+id.String(), nil, &tx); err != nil {
+				// Confirmation or eviction can invalidate an advertised pool entry.
+				var response *HTTPError
+				if errors.As(err, &response) && response.StatusCode == http.StatusNotFound {
+					continue
+				}
 				return err
 			}
 			if tx.ID() != id {
