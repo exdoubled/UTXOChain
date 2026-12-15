@@ -5,10 +5,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"math"
 	"slices"
-	"sort"
 	"sync"
+	"sync/atomic"
 
 	"utxochain/internal/chain"
 	"utxochain/internal/ledger"
@@ -16,7 +15,6 @@ import (
 	"utxochain/internal/mining"
 	"utxochain/internal/p2p"
 	"utxochain/internal/storage"
-	"utxochain/internal/wallet"
 )
 
 type Status struct {
@@ -25,10 +23,6 @@ type Status struct {
 	Pending         int
 	Mining          bool
 	LastMiningError string
-}
-type Funds struct {
-	Confirmed int64
-	Available []wallet.Coin
 }
 type TxStatus struct {
 	State  string
@@ -67,6 +61,8 @@ type Engine struct {
 	workers sync.WaitGroup
 	closed  bool
 	lastErr string
+
+	lastFunds atomic.Pointer[addressView]
 }
 
 func Open(dir string) (*Engine, error) {
@@ -104,35 +100,6 @@ func (e *Engine) Status() Status {
 	defer e.mu.RUnlock()
 	tip := e.chain.Tip().Header
 	return Status{tip.Height, tip.Hash(), e.pool.Len(), e.cancel != nil, e.lastErr}
-}
-func (e *Engine) Funds(address string) (Funds, error) {
-	var f Funds
-	if !ledger.ValidAddress(address) {
-		return f, errors.New("invalid address")
-	}
-	e.mu.RLock()
-	defer e.mu.RUnlock()
-	for _, o := range e.chain.Coins() {
-		if o.Address == address {
-			if f.Confirmed > math.MaxInt64-o.Amount {
-				return f, errors.New("balance overflow")
-			}
-			f.Confirmed += o.Amount
-		}
-	}
-	for p, o := range e.pool.Available() {
-		if o.Address == address {
-			f.Available = append(f.Available, wallet.Coin{Point: p, Output: o})
-		}
-	}
-	sort.Slice(f.Available, func(i, j int) bool {
-		a, b := f.Available[i].Point, f.Available[j].Point
-		if a.TxID == b.TxID {
-			return a.Index < b.Index
-		}
-		return ledger.LessHash(a.TxID, b.TxID)
-	})
-	return f, nil
 }
 func cloneBlock(b ledger.Block) ledger.Block {
 	b.Transactions = slices.Clone(b.Transactions)

@@ -63,14 +63,15 @@ func Load(dir, address string) (*btcec.PrivateKey, error) {
 	}
 	return key, nil
 }
-func Pay(key *btcec.PrivateKey, available []Coin, to string, amount, fee int64) (ledger.Transaction, error) {
-	var tx ledger.Transaction
+func PaymentTotal(to string, amount, fee int64) (int64, error) {
 	if !ledger.ValidAddress(to) || amount <= 0 || fee < 0 || amount > math.MaxInt64-fee {
-		return tx, errors.New("invalid payment")
+		return 0, errors.New("invalid payment")
 	}
-	public := key.PubKey().SerializeCompressed()
-	from := ledger.Address(public)
-	coins := append([]Coin(nil), available...)
+	return amount + fee, nil
+}
+
+// SortCoins keeps paged selection and local signing in the same largest-first order.
+func SortCoins(coins []Coin) {
 	sort.Slice(coins, func(i, j int) bool {
 		if coins[i].Output.Amount != coins[j].Output.Amount {
 			return coins[i].Output.Amount > coins[j].Output.Amount
@@ -81,6 +82,18 @@ func Pay(key *btcec.PrivateKey, available []Coin, to string, amount, fee int64) 
 		}
 		return ledger.LessHash(a.TxID, b.TxID)
 	})
+}
+
+func Pay(key *btcec.PrivateKey, available []Coin, to string, amount, fee int64) (ledger.Transaction, error) {
+	var tx ledger.Transaction
+	need, err := PaymentTotal(to, amount, fee)
+	if err != nil {
+		return tx, err
+	}
+	public := key.PubKey().SerializeCompressed()
+	from := ledger.Address(public)
+	coins := append([]Coin(nil), available...)
+	SortCoins(coins)
 	view := ledger.Coins{}
 	var total int64
 	for _, c := range coins {
@@ -96,18 +109,18 @@ func Pay(key *btcec.PrivateKey, available []Coin, to string, amount, fee int64) 
 		view[c.Point] = c.Output
 		total += c.Output.Amount
 		tx.Inputs = append(tx.Inputs, ledger.Input{Previous: c.Point, PublicKey: public})
-		if total >= amount+fee {
+		if total >= need {
 			break
 		}
 	}
-	if total < amount+fee {
+	if total < need {
 		return tx, errors.New("insufficient funds")
 	}
 	tx.Outputs = []ledger.Output{{Address: to, Amount: amount}}
-	if change := total - amount - fee; change > 0 {
+	if change := total - need; change > 0 {
 		tx.Outputs = append(tx.Outputs, ledger.Output{Address: from, Amount: change})
 	}
 	tx.Sign(key)
-	_, err := tx.Fee(view)
+	_, err = tx.Fee(view)
 	return tx, err
 }

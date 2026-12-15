@@ -3,6 +3,7 @@ package mempool
 
 import (
 	"errors"
+	"iter"
 	"maps"
 	"slices"
 	"utxochain/internal/ledger"
@@ -31,6 +32,9 @@ func New(confirmed ledger.Coins) *Pool {
 	return &Pool{entries: map[ledger.Hash]Entry{}, available: available, spent: ledger.Coins{}}
 }
 func (p *Pool) Available() ledger.Coins { return maps.Clone(p.available) }
+
+// Spendable includes unconfirmed change. Iterate under the node's read lock.
+func (p *Pool) Spendable() iter.Seq2[ledger.Outpoint, ledger.Output] { return maps.All(p.available) }
 func (p *Pool) Entries() []Entry {
 	entries := make([]Entry, 0, len(p.order))
 	for _, id := range p.order {

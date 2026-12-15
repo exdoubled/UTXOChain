@@ -3,6 +3,7 @@ package chain
 
 import (
 	"errors"
+	"iter"
 	"maps"
 	"slices"
 	"time"
@@ -64,6 +65,9 @@ func New() *Chain {
 func (c *Chain) Tip() ledger.Block                       { return c.blocks[c.tip].block }
 func (c *Chain) Coins() ledger.Coins                     { return maps.Clone(c.coins) }
 func (c *Chain) Get(id ledger.Hash) (ledger.Block, bool) { r, ok := c.blocks[id]; return r.block, ok }
+
+// Unspent iterates by value while the caller holds the node's read lock.
+func (c *Chain) Unspent() iter.Seq2[ledger.Outpoint, ledger.Output] { return maps.All(c.coins) }
 func (c *Chain) Path(tip ledger.Hash) []ledger.Hash {
 	var path []ledger.Hash
 	for {

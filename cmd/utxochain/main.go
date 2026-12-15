@@ -67,17 +67,27 @@ func (cfg *settings) install(root *cobra.Command) {
 		}
 		return err
 	}))
-	wallets.AddCommand(command("balance ADDRESS", "Show confirmed funds and spendable outputs", cobra.ExactArgs(1), func(c *cobra.Command, args []string) error {
+	var outputs bool
+	balance := command("balance ADDRESS", "Show confirmed and spendable balances", cobra.ExactArgs(1), func(c *cobra.Command, args []string) error {
 		client, err := node.Dial(cfg.node)
 		if err != nil {
 			return err
 		}
-		v, err := client.Funds(c.Context(), args[0])
+		if outputs {
+			f, err := client.Funds(c.Context(), args[0])
+			if err != nil {
+				return err
+			}
+			return output(c, f)
+		}
+		v, err := client.Balance(c.Context(), args[0])
 		if err != nil {
 			return err
 		}
 		return output(c, v)
-	}))
+	})
+	balance.Flags().BoolVar(&outputs, "utxos", false, "include all spendable outputs using paged requests")
+	wallets.AddCommand(balance)
 	txs := group("tx", "Transfer and inspect coins")
 	var fee int64
 	send := command("send FROM TO AMOUNT", "Sign locally and submit a payment", cobra.ExactArgs(3), func(c *cobra.Command, args []string) error {

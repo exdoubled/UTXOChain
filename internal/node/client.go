@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"net/url"
 	"path/filepath"
 
 	"utxochain/internal/filelock"
@@ -25,10 +24,6 @@ func (c Client) Status(ctx context.Context) (v Status, err error) {
 }
 func (c Client) Peers(ctx context.Context) (v []p2p.PeerStatus, err error) {
 	err = c.rpc.Request(ctx, "GET", "/api/peers", nil, &v)
-	return
-}
-func (c Client) Funds(ctx context.Context, address string) (v Funds, err error) {
-	err = c.rpc.Request(ctx, "GET", "/api/funds?address="+url.QueryEscape(address), nil, &v)
 	return
 }
 func (c Client) Send(ctx context.Context, dir, from, to string, amount, fee int64) (ledger.Hash, error) {
@@ -62,7 +57,11 @@ func (c Client) Submit(ctx context.Context, dir string, p wallet.Payment, retry 
 		return retry, fmt.Errorf("payment %s is %s and its original receipt is unavailable", retry, status.State)
 	}
 	if !saved {
-		f, err := c.Funds(ctx, p.From)
+		need, err := wallet.PaymentTotal(p.To, p.Amount, p.Fee)
+		if err != nil {
+			return ledger.Hash{}, err
+		}
+		f, err := c.funds(ctx, p.From, need)
 		if err != nil {
 			return ledger.Hash{}, err
 		}

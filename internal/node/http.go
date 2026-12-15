@@ -64,8 +64,9 @@ func (e *Engine) handler(peers []p2p.Client) http.Handler {
 		}
 	})
 	m.HandleFunc("GET /api/status", func(w http.ResponseWriter, r *http.Request) { reply(w, 200, e.Status()) })
-	m.HandleFunc("GET /api/funds", func(w http.ResponseWriter, r *http.Request) {
-		f, err := e.Funds(r.URL.Query().Get("address"))
+	m.HandleFunc("GET /api/funds", e.serveFunds)
+	m.HandleFunc("GET /api/balance", func(w http.ResponseWriter, r *http.Request) {
+		f, err := e.Balance(r.URL.Query().Get("address"))
 		if err != nil {
 			http.Error(w, err.Error(), 400)
 			return
