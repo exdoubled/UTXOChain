@@ -10,31 +10,41 @@ import (
 	_ "modernc.org/sqlite"
 	"os"
 	"path/filepath"
+	"sync"
 	"utxochain/internal/chain"
+	"utxochain/internal/filelock"
 	"utxochain/internal/ledger"
 )
 
 type Store struct {
 	db           *sql.DB
+	close        func() error
 	sequence     int64
 	poolRevision int64
 }
 
-func (s *Store) Close() error { return s.db.Close() }
+func (s *Store) Close() error { return s.close() }
 
 func Open(dir string) (*Store, *chain.Chain, error) {
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		return nil, nil, err
 	}
+	lock, err := filelock.Acquire(filepath.Join(dir, "chain.db.lock"))
+	if err != nil {
+		return nil, nil, fmt.Errorf("cannot own node directory %q (use a separate --data directory per node): %w", dir, err)
+	}
 	db, err := sql.Open("sqlite", filepath.Join(dir, "chain.db"))
 	if err != nil {
+		lock.Close()
 		return nil, nil, err
 	}
 	db.SetMaxOpenConns(1)
-	s := &Store{db: db}
+	s := &Store{db: db, close: sync.OnceValue(func() error {
+		return errors.Join(db.Close(), lock.Close())
+	})}
 	c, err := s.initialize()
 	if err != nil {
-		db.Close()
+		s.Close()
 		return nil, nil, err
 	}
 	return s, c, nil
