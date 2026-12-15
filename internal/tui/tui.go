@@ -13,6 +13,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"utxochain/internal/ledger"
 	"utxochain/internal/node"
+	"utxochain/internal/wallet"
 )
 
 type model struct {
@@ -29,6 +30,7 @@ type model struct {
 	busy               bool
 	notice             string
 	preview            string
+	retry              ledger.Hash
 }
 type tick int
 type statusMsg struct {
@@ -39,6 +41,7 @@ type statusMsg struct {
 type actionMsg struct {
 	message, preview string
 	err              error
+	id               ledger.Hash
 }
 
 func Run(ctx context.Context, endpoints []string, dir, address string) error {
@@ -97,8 +100,9 @@ func (m model) action(kind string) tea.Cmd {
 			if e != nil {
 				return actionMsg{err: e}
 			}
-			id, e := client.Send(m.ctx, m.walletDir, m.fields[0], m.fields[1], amount, fee)
-			return actionMsg{message: "已提交 " + id.String(), err: e}
+			p := wallet.Payment{From: m.fields[0], To: m.fields[1], Amount: amount, Fee: fee}
+			id, e := client.Submit(m.ctx, m.walletDir, p, m.retry)
+			return actionMsg{message: "已提交 " + id.String(), err: e, id: id}
 		}
 	}
 }
@@ -141,8 +145,13 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.busy = false
 		if v.err != nil {
 			m.notice = v.err.Error()
+			if v.id != (ledger.Hash{}) {
+				m.retry = v.id
+				m.notice = "请核对原交易 " + v.id.String() + "\n" + m.notice
+			}
 			return m, nil
 		}
+		m.retry = ledger.Hash{}
 		m.notice = v.message
 		if v.preview != "" {
 			m.preview = v.preview
@@ -165,7 +174,12 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.page == "confirm" {
 			switch key {
 			case "esc":
-				m.page = "send"
+				if m.retry != (ledger.Hash{}) {
+					m.retry = ledger.Hash{}
+					m.page = ""
+				} else {
+					m.page = "send"
+				}
 			case "enter":
 				m.busy = true
 				return m, m.action("send")
@@ -270,7 +284,12 @@ func (m model) View() tea.View {
 		}
 		s.WriteString("Tab 切换字段   Enter 下一步   Esc 返回\n")
 	case "confirm":
-		fmt.Fprintf(&s, "从 %s\n向 %s\n转账 %s，手续费 %s。\nEnter 确认并签名   Esc 返回编辑\n", m.fields[0], m.fields[1], m.fields[2], m.fields[3])
+		fmt.Fprintf(&s, "从 %s\n向 %s\n转账 %s，手续费 %s。\n", m.fields[0], m.fields[1], m.fields[2], m.fields[3])
+		if m.retry != (ledger.Hash{}) {
+			s.WriteString("提交结果待确认   Enter 查询状态，必要时重发原交易   Esc 返回首页\n")
+		} else {
+			s.WriteString("Enter 确认并签名   Esc 返回编辑\n")
+		}
 	case "preview":
 		s.WriteString("候选区块（按打包顺序）\n" + m.preview + "\nEsc 返回\n")
 	default:

@@ -67,6 +67,13 @@ func Connect(address string) (Client, error) {
 
 var transport = &http.Transport{DialContext: (&net.Dialer{Timeout: 3 * time.Second}).DialContext, IdleConnTimeout: 30 * time.Second}
 
+type HTTPError struct {
+	StatusCode      int
+	Status, Message string
+}
+
+func (e *HTTPError) Error() string { return e.Status + ": " + e.Message }
+
 func (c Client) Request(ctx context.Context, method, path string, in, out any) error {
 	var body io.Reader
 	if in != nil {
@@ -94,7 +101,7 @@ func (c Client) Request(ctx context.Context, method, path string, in, out any) e
 	defer resp.Body.Close()
 	if resp.StatusCode/100 != 2 {
 		msg, _ := io.ReadAll(io.LimitReader(resp.Body, 1024))
-		return fmt.Errorf("%s: %s", resp.Status, strings.TrimSpace(string(msg)))
+		return &HTTPError{resp.StatusCode, resp.Status, strings.TrimSpace(string(msg))}
 	}
 	if out == nil {
 		return nil
