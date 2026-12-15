@@ -1,0 +1,259 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1200 576" width="1200" height="576" role="img" aria-labelledby="title desc">
+  <title id="title">三节点部署</title>
+  <desc id="desc">本机客户端可以选择任一节点。节点 A 和 B、B 和 C 双向同步，A 与 C 不直接通信。三个节点的监听端口和 SQLite 数据库相互独立。</desc>
+  <defs>
+    <linearGradient id="ice" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop stop-color="#F9FCFF"/>
+      <stop offset="1" stop-color="#BACCFF"/>
+    </linearGradient>
+    <linearGradient id="blue" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop stop-color="#9EAFFF"/>
+      <stop offset="1" stop-color="#4B5DE0"/>
+    </linearGradient>
+    <linearGradient id="ink" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop stop-color="#435BA1"/>
+      <stop offset="1" stop-color="#1D2D64"/>
+    </linearGradient>
+    <linearGradient id="indigo" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop stop-color="#6578F2"/>
+      <stop offset="1" stop-color="#3948BF"/>
+    </linearGradient>
+    <linearGradient id="side" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop stop-color="#C6D6FF"/>
+      <stop offset="1" stop-color="#93ACF6"/>
+    </linearGradient>
+    <linearGradient id="amber" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop stop-color="#FFCE87"/>
+      <stop offset="1" stop-color="#F4813B"/>
+    </linearGradient>
+    <linearGradient id="db" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop stop-color="#CFDEFF"/>
+      <stop offset="1" stop-color="#7695EA"/>
+    </linearGradient>
+    <pattern id="dots" x="0" y="0" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="12" cy="12" r="1.25" fill="#E0E8F6"/>
+    </pattern>
+  </defs>
+  <g font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="1.5" y="1.5" width="1197" height="573" rx="23" fill="#F8FAFF" stroke="#D9E2F2" stroke-width="2.5"/>
+    <rect x="12" y="76" width="1176" height="486" rx="16" fill="url(#dots)" stroke="none" stroke-width="0"/>
+    <text x="42" y="53" font-size="23" font-weight="700" text-anchor="start" fill="#4C57D2" >图 02</text>
+    <path d="M122 29V56" fill="none" stroke="#A1B4DB" stroke-width="2.4" />
+    <text x="151" y="54" font-size="29" font-weight="700" text-anchor="start" fill="#172747" >三节点部署</text>
+    <g transform="translate(0 44) ">
+      <path d="M690 0 H744" fill="none" stroke="#4C57D2" stroke-width="4" />
+      <circle cx="685" cy="0" r="6" fill="white" stroke="#4C57D2" stroke-width="3.5"/>
+      <path d="M753 0l-18 -10v20Z" fill="#4C57D2" stroke="none" stroke-width="0" />
+    </g>
+    <text x="772" y="52" font-size="23" font-weight="600" text-anchor="start" fill="#485E7D" >客户端访问</text>
+    <g transform="translate(0 44) ">
+      <path d="M954 0 H1008" fill="none" stroke="#D66229" stroke-width="4" />
+      <path d="M949 0l18 -10v20Z" fill="#D66229" stroke="none" stroke-width="0" />
+      <path d="M1017 0l-18 -10v20Z" fill="#D66229" stroke="none" stroke-width="0" />
+    </g>
+    <text x="1036" y="52" font-size="23" font-weight="600" text-anchor="start" fill="#485E7D" >P2P 同步</text>
+    <rect x="403" y="80" width="394" height="70" rx="17" fill="url(#ink)" stroke="none" stroke-width="0"/>
+    <rect x="433" y="98" width="49" height="34" rx="6" fill="none" stroke="#ECF1FF" stroke-width="3"/>
+    <path d="M443 108L451 115L443 122M460 122H472" fill="none" stroke="white" stroke-width="3.2" />
+    <text x="503" y="125" font-size="28" font-weight="700" text-anchor="start" fill="#FFFFFF" >CLI / TUI</text>
+    <path d="M640 100V130" fill="none" stroke="#849CDD" stroke-width="2" />
+    <text x="716" y="124" font-size="24" font-weight="600" text-anchor="middle" fill="#E0E8FF" >切换节点</text>
+    <path d="M600 151V217M200 216V199Q200 181 218 181H982Q1000 181 1000 199V216" fill="none" stroke="#4C57D2" stroke-width="3.6" />
+    <g transform="translate(200 229) ">
+      <path d="M0 0l-10 -18h20Z" fill="#4C57D2" stroke="none" stroke-width="0" />
+    </g>
+    <g transform="translate(600 229) ">
+      <path d="M0 0l-10 -18h20Z" fill="#4C57D2" stroke="none" stroke-width="0" />
+    </g>
+    <g transform="translate(1000 229) ">
+      <path d="M0 0l-10 -18h20Z" fill="#4C57D2" stroke="none" stroke-width="0" />
+    </g>
+    <circle cx="600" cy="181" r="6" fill="white" stroke="#4C57D2" stroke-width="3.5"/>
+    <g transform="translate(0 301) ">
+      <path d="M294 0 H502" fill="none" stroke="#D66229" stroke-width="4" />
+      <path d="M289 0l18 -10v20Z" fill="#D66229" stroke="none" stroke-width="0" />
+      <path d="M511 0l-18 -10v20Z" fill="#D66229" stroke="none" stroke-width="0" />
+    </g>
+    <text x="400" y="283" font-size="21" font-weight="600" text-anchor="middle" fill="#AF481E" >HTTP / JSON</text>
+    <g transform="translate(0 301) ">
+      <path d="M694 0 H902" fill="none" stroke="#D66229" stroke-width="4" />
+      <path d="M689 0l18 -10v20Z" fill="#D66229" stroke="none" stroke-width="0" />
+      <path d="M911 0l-18 -10v20Z" fill="#D66229" stroke="none" stroke-width="0" />
+    </g>
+    <text x="800" y="283" font-size="21" font-weight="600" text-anchor="middle" fill="#AF481E" >HTTP / JSON</text>
+    <g id="node-A">
+      <g transform="translate(200 305) ">
+        <ellipse cx="0" cy="61" rx="84" ry="10" fill="#E3EAF9" stroke="none" stroke-width="0"/>
+        <g transform="translate(0 5) ">
+          <path d="M-66 0 L0 33 V58 L-66 25Z" fill="#4B61C2" stroke="none" stroke-width="0" />
+          <path d="M66 0 L0 33 V58 L66 25Z" fill="url(#ink)" stroke="none" stroke-width="0" />
+          <path d="M-66 0 L0 -33 L66 0 L0 33Z" fill="url(#blue)" stroke="none" stroke-width="0" />
+          <path d="M-65 0L0 33 L65 0" fill="none" stroke="#FFFFFF" stroke-width="1.8" />
+        </g>
+        <g transform="translate(0 5) ">
+          <path d="M-54 19L-22 35" fill="none" stroke="#BDCFFF" stroke-width="4" />
+          <circle cx="-11" cy="39" r="3" fill="#FFFFFF" stroke="none" stroke-width="0"/>
+          <path d="M14 32L48 15" fill="none" stroke="#7189ED" stroke-width="3" />
+          <circle cx="56" cy="11" r="3.7" fill="#FFD298" stroke="none" stroke-width="0"/>
+        </g>
+        <g transform="translate(0 -31) ">
+          <path d="M-66 0 L0 33 V58 L-66 25Z" fill="url(#indigo)" stroke="none" stroke-width="0" />
+          <path d="M66 0 L0 33 V58 L66 25Z" fill="url(#ink)" stroke="none" stroke-width="0" />
+          <path d="M-66 0 L0 -33 L66 0 L0 33Z" fill="url(#ice)" stroke="none" stroke-width="0" />
+          <path d="M-65 0L0 33 L65 0" fill="none" stroke="#FFFFFF" stroke-width="1.8" />
+        </g>
+        <g transform="translate(0 -31) ">
+          <path d="M-54 19L-22 35" fill="none" stroke="#BDCFFF" stroke-width="4" />
+          <circle cx="-11" cy="39" r="3" fill="#FFFFFF" stroke="none" stroke-width="0"/>
+          <path d="M14 32L48 15" fill="none" stroke="#7189ED" stroke-width="3" />
+          <circle cx="56" cy="11" r="3.7" fill="#FFD298" stroke="none" stroke-width="0"/>
+        </g>
+        <g transform="translate(0 -30) matrix(1 .5 -1 .5 0 0)">
+          <path d="M-23 -20H23V20H-23Z" fill="url(#indigo)" stroke="none" stroke-width="0" />
+          <text x="0" y="11" font-size="34" font-weight="700" text-anchor="middle" fill="white" >A</text>
+        </g>
+        <text x="0" y="103" font-size="32" font-weight="700" text-anchor="middle" fill="#172747" >节点 A</text>
+        <text x="0" y="139" font-size="26" font-weight="500" text-anchor="middle" fill="#485E7D" font-family="Consolas, Menlo, monospace">127.0.0.1:8101</text>
+        <rect x="-177" y="159" width="354" height="82" rx="15" fill="#FFFFFF" stroke="#C9D8F2" stroke-width="2.4"/>
+        <g transform="translate(-137 200) scale(.39)">
+          <path d="M-55 -38 V34 A55 20 0 0 0 55 34 V-38Z" fill="url(#db)" stroke="none" stroke-width="0" />
+          <path d="M0 -36H55V34Q55 46 22 52V-15Z" fill="url(#ink)" stroke="none" stroke-width="0" />
+          <g transform="translate(0 8) ">
+            <path d="M-55 0A55 20 0 0 0 55 0V6A55 20 0 0 1 -55 6Z" fill="#EDF2FF" stroke="none" stroke-width="0" />
+            <path d="M-55 0A55 20 0 0 0 55 0" fill="none" stroke="#5365BA" stroke-width="2" />
+          </g>
+          <g transform="translate(0 -16) ">
+            <path d="M-55 0A55 20 0 0 0 55 0V6A55 20 0 0 1 -55 6Z" fill="#EDF2FF" stroke="none" stroke-width="0" />
+            <path d="M-55 0A55 20 0 0 0 55 0" fill="none" stroke="#5365BA" stroke-width="2" />
+          </g>
+          <ellipse cx="0" cy="-38" rx="55" ry="20" fill="url(#ice)" stroke="#839CE8" stroke-width="2"/>
+          <ellipse cx="0" cy="-38" rx="38" ry="11" fill="#94AFF3" stroke="none" stroke-width="0"/>
+          <ellipse cx="0" cy="-36" rx="36" ry="9" fill="#C9D7FE" stroke="none" stroke-width="0"/>
+          <circle cx="-35" cy="-10" r="3.6" fill="#FFFFFF" stroke="none" stroke-width="0"/>
+          <circle cx="-24" cy="-7" r="3.6" fill="#4357B5" stroke="none" stroke-width="0"/>
+          <circle cx="-35" cy="14" r="3.6" fill="#FFFFFF" stroke="none" stroke-width="0"/>
+          <circle cx="-24" cy="17" r="3.6" fill="#4357B5" stroke="none" stroke-width="0"/>
+          <circle cx="-35" cy="38" r="3.6" fill="#FFFFFF" stroke="none" stroke-width="0"/>
+          <circle cx="-24" cy="41" r="3.6" fill="#4357B5" stroke="none" stroke-width="0"/>
+        </g>
+        <text x="29" y="208" font-size="23" font-weight="600" text-anchor="middle" fill="#172747" font-family="Consolas, Menlo, monospace" textLength="250" lengthAdjust="spacingAndGlyphs">data/demo-a/chain.db</text>
+      </g>
+    </g>
+    <g id="node-B">
+      <g transform="translate(600 305) ">
+        <ellipse cx="0" cy="61" rx="84" ry="10" fill="#E3EAF9" stroke="none" stroke-width="0"/>
+        <g transform="translate(0 5) ">
+          <path d="M-66 0 L0 33 V58 L-66 25Z" fill="#4B61C2" stroke="none" stroke-width="0" />
+          <path d="M66 0 L0 33 V58 L66 25Z" fill="url(#ink)" stroke="none" stroke-width="0" />
+          <path d="M-66 0 L0 -33 L66 0 L0 33Z" fill="url(#blue)" stroke="none" stroke-width="0" />
+          <path d="M-65 0L0 33 L65 0" fill="none" stroke="#FFFFFF" stroke-width="1.8" />
+        </g>
+        <g transform="translate(0 5) ">
+          <path d="M-54 19L-22 35" fill="none" stroke="#BDCFFF" stroke-width="4" />
+          <circle cx="-11" cy="39" r="3" fill="#FFFFFF" stroke="none" stroke-width="0"/>
+          <path d="M14 32L48 15" fill="none" stroke="#7189ED" stroke-width="3" />
+          <circle cx="56" cy="11" r="3.7" fill="#FFD298" stroke="none" stroke-width="0"/>
+        </g>
+        <g transform="translate(0 -31) ">
+          <path d="M-66 0 L0 33 V58 L-66 25Z" fill="url(#indigo)" stroke="none" stroke-width="0" />
+          <path d="M66 0 L0 33 V58 L66 25Z" fill="url(#ink)" stroke="none" stroke-width="0" />
+          <path d="M-66 0 L0 -33 L66 0 L0 33Z" fill="url(#ice)" stroke="none" stroke-width="0" />
+          <path d="M-65 0L0 33 L65 0" fill="none" stroke="#FFFFFF" stroke-width="1.8" />
+        </g>
+        <g transform="translate(0 -31) ">
+          <path d="M-54 19L-22 35" fill="none" stroke="#BDCFFF" stroke-width="4" />
+          <circle cx="-11" cy="39" r="3" fill="#FFFFFF" stroke="none" stroke-width="0"/>
+          <path d="M14 32L48 15" fill="none" stroke="#7189ED" stroke-width="3" />
+          <circle cx="56" cy="11" r="3.7" fill="#FFD298" stroke="none" stroke-width="0"/>
+        </g>
+        <g transform="translate(0 -30) matrix(1 .5 -1 .5 0 0)">
+          <path d="M-23 -20H23V20H-23Z" fill="url(#indigo)" stroke="none" stroke-width="0" />
+          <text x="0" y="11" font-size="34" font-weight="700" text-anchor="middle" fill="white" >B</text>
+        </g>
+        <text x="0" y="103" font-size="32" font-weight="700" text-anchor="middle" fill="#172747" >节点 B</text>
+        <text x="0" y="139" font-size="26" font-weight="500" text-anchor="middle" fill="#485E7D" font-family="Consolas, Menlo, monospace">127.0.0.1:8102</text>
+        <rect x="-177" y="159" width="354" height="82" rx="15" fill="#FFFFFF" stroke="#C9D8F2" stroke-width="2.4"/>
+        <g transform="translate(-137 200) scale(.39)">
+          <path d="M-55 -38 V34 A55 20 0 0 0 55 34 V-38Z" fill="url(#db)" stroke="none" stroke-width="0" />
+          <path d="M0 -36H55V34Q55 46 22 52V-15Z" fill="url(#ink)" stroke="none" stroke-width="0" />
+          <g transform="translate(0 8) ">
+            <path d="M-55 0A55 20 0 0 0 55 0V6A55 20 0 0 1 -55 6Z" fill="#EDF2FF" stroke="none" stroke-width="0" />
+            <path d="M-55 0A55 20 0 0 0 55 0" fill="none" stroke="#5365BA" stroke-width="2" />
+          </g>
+          <g transform="translate(0 -16) ">
+            <path d="M-55 0A55 20 0 0 0 55 0V6A55 20 0 0 1 -55 6Z" fill="#EDF2FF" stroke="none" stroke-width="0" />
+            <path d="M-55 0A55 20 0 0 0 55 0" fill="none" stroke="#5365BA" stroke-width="2" />
+          </g>
+          <ellipse cx="0" cy="-38" rx="55" ry="20" fill="url(#ice)" stroke="#839CE8" stroke-width="2"/>
+          <ellipse cx="0" cy="-38" rx="38" ry="11" fill="#94AFF3" stroke="none" stroke-width="0"/>
+          <ellipse cx="0" cy="-36" rx="36" ry="9" fill="#C9D7FE" stroke="none" stroke-width="0"/>
+          <circle cx="-35" cy="-10" r="3.6" fill="#FFFFFF" stroke="none" stroke-width="0"/>
+          <circle cx="-24" cy="-7" r="3.6" fill="#4357B5" stroke="none" stroke-width="0"/>
+          <circle cx="-35" cy="14" r="3.6" fill="#FFFFFF" stroke="none" stroke-width="0"/>
+          <circle cx="-24" cy="17" r="3.6" fill="#4357B5" stroke="none" stroke-width="0"/>
+          <circle cx="-35" cy="38" r="3.6" fill="#FFFFFF" stroke="none" stroke-width="0"/>
+          <circle cx="-24" cy="41" r="3.6" fill="#4357B5" stroke="none" stroke-width="0"/>
+        </g>
+        <text x="29" y="208" font-size="23" font-weight="600" text-anchor="middle" fill="#172747" font-family="Consolas, Menlo, monospace" textLength="250" lengthAdjust="spacingAndGlyphs">data/demo-b/chain.db</text>
+      </g>
+    </g>
+    <g id="node-C">
+      <g transform="translate(1000 305) ">
+        <ellipse cx="0" cy="61" rx="84" ry="10" fill="#E3EAF9" stroke="none" stroke-width="0"/>
+        <g transform="translate(0 5) ">
+          <path d="M-66 0 L0 33 V58 L-66 25Z" fill="#4B61C2" stroke="none" stroke-width="0" />
+          <path d="M66 0 L0 33 V58 L66 25Z" fill="url(#ink)" stroke="none" stroke-width="0" />
+          <path d="M-66 0 L0 -33 L66 0 L0 33Z" fill="url(#blue)" stroke="none" stroke-width="0" />
+          <path d="M-65 0L0 33 L65 0" fill="none" stroke="#FFFFFF" stroke-width="1.8" />
+        </g>
+        <g transform="translate(0 5) ">
+          <path d="M-54 19L-22 35" fill="none" stroke="#BDCFFF" stroke-width="4" />
+          <circle cx="-11" cy="39" r="3" fill="#FFFFFF" stroke="none" stroke-width="0"/>
+          <path d="M14 32L48 15" fill="none" stroke="#7189ED" stroke-width="3" />
+          <circle cx="56" cy="11" r="3.7" fill="#FFD298" stroke="none" stroke-width="0"/>
+        </g>
+        <g transform="translate(0 -31) ">
+          <path d="M-66 0 L0 33 V58 L-66 25Z" fill="url(#indigo)" stroke="none" stroke-width="0" />
+          <path d="M66 0 L0 33 V58 L66 25Z" fill="url(#ink)" stroke="none" stroke-width="0" />
+          <path d="M-66 0 L0 -33 L66 0 L0 33Z" fill="url(#ice)" stroke="none" stroke-width="0" />
+          <path d="M-65 0L0 33 L65 0" fill="none" stroke="#FFFFFF" stroke-width="1.8" />
+        </g>
+        <g transform="translate(0 -31) ">
+          <path d="M-54 19L-22 35" fill="none" stroke="#BDCFFF" stroke-width="4" />
+          <circle cx="-11" cy="39" r="3" fill="#FFFFFF" stroke="none" stroke-width="0"/>
+          <path d="M14 32L48 15" fill="none" stroke="#7189ED" stroke-width="3" />
+          <circle cx="56" cy="11" r="3.7" fill="#FFD298" stroke="none" stroke-width="0"/>
+        </g>
+        <g transform="translate(0 -30) matrix(1 .5 -1 .5 0 0)">
+          <path d="M-23 -20H23V20H-23Z" fill="url(#indigo)" stroke="none" stroke-width="0" />
+          <text x="0" y="11" font-size="34" font-weight="700" text-anchor="middle" fill="white" >C</text>
+        </g>
+        <text x="0" y="103" font-size="32" font-weight="700" text-anchor="middle" fill="#172747" >节点 C</text>
+        <text x="0" y="139" font-size="26" font-weight="500" text-anchor="middle" fill="#485E7D" font-family="Consolas, Menlo, monospace">127.0.0.1:8103</text>
+        <rect x="-177" y="159" width="354" height="82" rx="15" fill="#FFFFFF" stroke="#C9D8F2" stroke-width="2.4"/>
+        <g transform="translate(-137 200) scale(.39)">
+          <path d="M-55 -38 V34 A55 20 0 0 0 55 34 V-38Z" fill="url(#db)" stroke="none" stroke-width="0" />
+          <path d="M0 -36H55V34Q55 46 22 52V-15Z" fill="url(#ink)" stroke="none" stroke-width="0" />
+          <g transform="translate(0 8) ">
+            <path d="M-55 0A55 20 0 0 0 55 0V6A55 20 0 0 1 -55 6Z" fill="#EDF2FF" stroke="none" stroke-width="0" />
+            <path d="M-55 0A55 20 0 0 0 55 0" fill="none" stroke="#5365BA" stroke-width="2" />
+          </g>
+          <g transform="translate(0 -16) ">
+            <path d="M-55 0A55 20 0 0 0 55 0V6A55 20 0 0 1 -55 6Z" fill="#EDF2FF" stroke="none" stroke-width="0" />
+            <path d="M-55 0A55 20 0 0 0 55 0" fill="none" stroke="#5365BA" stroke-width="2" />
+          </g>
+          <ellipse cx="0" cy="-38" rx="55" ry="20" fill="url(#ice)" stroke="#839CE8" stroke-width="2"/>
+          <ellipse cx="0" cy="-38" rx="38" ry="11" fill="#94AFF3" stroke="none" stroke-width="0"/>
+          <ellipse cx="0" cy="-36" rx="36" ry="9" fill="#C9D7FE" stroke="none" stroke-width="0"/>
+          <circle cx="-35" cy="-10" r="3.6" fill="#FFFFFF" stroke="none" stroke-width="0"/>
+          <circle cx="-24" cy="-7" r="3.6" fill="#4357B5" stroke="none" stroke-width="0"/>
+          <circle cx="-35" cy="14" r="3.6" fill="#FFFFFF" stroke="none" stroke-width="0"/>
+          <circle cx="-24" cy="17" r="3.6" fill="#4357B5" stroke="none" stroke-width="0"/>
+          <circle cx="-35" cy="38" r="3.6" fill="#FFFFFF" stroke="none" stroke-width="0"/>
+          <circle cx="-24" cy="41" r="3.6" fill="#4357B5" stroke="none" stroke-width="0"/>
+        </g>
+        <text x="29" y="208" font-size="23" font-weight="600" text-anchor="middle" fill="#172747" font-family="Consolas, Menlo, monospace" textLength="250" lengthAdjust="spacingAndGlyphs">data/demo-c/chain.db</text>
+      </g>
+    </g>
+  </g>
+</svg>

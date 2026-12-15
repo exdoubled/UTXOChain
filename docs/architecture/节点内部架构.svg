@@ -1,0 +1,270 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1200 636" width="1200" height="636" role="img" aria-labelledby="title desc">
+  <title id="title">节点内部架构</title>
+  <desc id="desc">签名交易经校验后进入交易池，矿工从池中选取交易并执行工作量证明。本地挖出的区块和邻居传来的区块都经过验证和选链，再写入 SQLite。</desc>
+  <defs>
+    <linearGradient id="ice" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop stop-color="#F9FCFF"/>
+      <stop offset="1" stop-color="#BACCFF"/>
+    </linearGradient>
+    <linearGradient id="blue" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop stop-color="#9EAFFF"/>
+      <stop offset="1" stop-color="#4B5DE0"/>
+    </linearGradient>
+    <linearGradient id="ink" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop stop-color="#435BA1"/>
+      <stop offset="1" stop-color="#1D2D64"/>
+    </linearGradient>
+    <linearGradient id="indigo" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop stop-color="#6578F2"/>
+      <stop offset="1" stop-color="#3948BF"/>
+    </linearGradient>
+    <linearGradient id="side" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop stop-color="#C6D6FF"/>
+      <stop offset="1" stop-color="#93ACF6"/>
+    </linearGradient>
+    <linearGradient id="amber" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop stop-color="#FFCE87"/>
+      <stop offset="1" stop-color="#F4813B"/>
+    </linearGradient>
+    <linearGradient id="db" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop stop-color="#CFDEFF"/>
+      <stop offset="1" stop-color="#7695EA"/>
+    </linearGradient>
+    <pattern id="dots" x="0" y="0" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="12" cy="12" r="1.25" fill="#E0E8F6"/>
+    </pattern>
+  </defs>
+  <g font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="1.5" y="1.5" width="1197" height="633" rx="23" fill="#F8FAFF" stroke="#D9E2F2" stroke-width="2.5"/>
+    <rect x="12" y="76" width="1176" height="546" rx="16" fill="url(#dots)" stroke="none" stroke-width="0"/>
+    <text x="42" y="53" font-size="23" font-weight="700" text-anchor="start" fill="#4C57D2" >图 01</text>
+    <path d="M122 29V56" fill="none" stroke="#A1B4DB" stroke-width="2.4" />
+    <text x="151" y="54" font-size="29" font-weight="700" text-anchor="start" fill="#172747" >节点内部架构</text>
+    <g transform="translate(0 44) ">
+      <path d="M793 0 H847" fill="none" stroke="#4C57D2" stroke-width="4" />
+      <circle cx="788" cy="0" r="6" fill="white" stroke="#4C57D2" stroke-width="3.5"/>
+      <path d="M856 0l-18 -10v20Z" fill="#4C57D2" stroke="none" stroke-width="0" />
+    </g>
+    <text x="874" y="52" font-size="23" font-weight="600" text-anchor="start" fill="#485E7D" >交易流</text>
+    <g transform="translate(0 44) ">
+      <path d="M995 0 H1049" fill="none" stroke="#D66229" stroke-width="4" />
+      <circle cx="990" cy="0" r="6" fill="white" stroke="#D66229" stroke-width="3.5"/>
+      <path d="M1058 0l-18 -10v20Z" fill="#D66229" stroke="none" stroke-width="0" />
+    </g>
+    <text x="1076" y="52" font-size="23" font-weight="600" text-anchor="start" fill="#485E7D" >区块流</text>
+    <g transform="translate(0 151) ">
+      <path d="M247 0 H355" fill="none" stroke="#4C57D2" stroke-width="4" />
+      <circle cx="242" cy="0" r="6" fill="white" stroke="#4C57D2" stroke-width="3.5"/>
+      <path d="M364 0l-18 -10v20Z" fill="#4C57D2" stroke="none" stroke-width="0" />
+    </g>
+    <g transform="translate(0 151) ">
+      <path d="M547 0 H655" fill="none" stroke="#4C57D2" stroke-width="4" />
+      <circle cx="542" cy="0" r="6" fill="white" stroke="#4C57D2" stroke-width="3.5"/>
+      <path d="M664 0l-18 -10v20Z" fill="#4C57D2" stroke="none" stroke-width="0" />
+    </g>
+    <g transform="translate(0 151) ">
+      <path d="M847 0 H955" fill="none" stroke="#4C57D2" stroke-width="4" />
+      <circle cx="842" cy="0" r="6" fill="white" stroke="#4C57D2" stroke-width="3.5"/>
+      <path d="M964 0l-18 -10v20Z" fill="#4C57D2" stroke="none" stroke-width="0" />
+    </g>
+    <g transform="translate(0 457) ">
+      <path d="M247 0 H355" fill="none" stroke="#D66229" stroke-width="4" />
+      <circle cx="242" cy="0" r="6" fill="white" stroke="#D66229" stroke-width="3.5"/>
+      <path d="M364 0l-18 -10v20Z" fill="#D66229" stroke="none" stroke-width="0" />
+    </g>
+    <g transform="translate(0 457) ">
+      <path d="M547 0 H655" fill="none" stroke="#D66229" stroke-width="4" />
+      <circle cx="542" cy="0" r="6" fill="white" stroke="#D66229" stroke-width="3.5"/>
+      <path d="M664 0l-18 -10v20Z" fill="#D66229" stroke="none" stroke-width="0" />
+    </g>
+    <g transform="translate(0 457) ">
+      <path d="M847 0 H955" fill="none" stroke="#D66229" stroke-width="4" />
+      <circle cx="842" cy="0" r="6" fill="white" stroke="#D66229" stroke-width="3.5"/>
+      <path d="M964 0l-18 -10v20Z" fill="#D66229" stroke="none" stroke-width="0" />
+    </g>
+    <path d="M1050 313 V322 Q1050 339 1033 339 H467 Q450 339 450 356 V369" fill="none" stroke="#D66229" stroke-width="4.2" />
+    <circle cx="1050" cy="313" r="5.5" fill="white" stroke="#D66229" stroke-width="3.5"/>
+    <g transform="translate(450 381) ">
+      <path d="M0 0l-10 -18h20Z" fill="#D66229" stroke="none" stroke-width="0" />
+    </g>
+    <rect x="679" y="316" width="142" height="46" rx="22" fill="#FFF0DC" stroke="none" stroke-width="0"/>
+    <text x="750" y="347" font-size="23" font-weight="700" text-anchor="middle" fill="#AF481E" >本地出块</text>
+    <g id="signed-tx">
+      <g transform="translate(150 151) ">
+        <ellipse cx="0" cy="57" rx="65" ry="10" fill="#E3EAF9" stroke="none" stroke-width="0"/>
+        <g transform="translate(-12 0) rotate(-10)">
+          <rect x="-40" y="-53" width="78" height="105" rx="8" fill="#738BDD" stroke="none" stroke-width="0"/>
+          <rect x="-35" y="-57" width="78" height="104" rx="8" fill="#DCE6FF" stroke="#B1C4FF" stroke-width="2"/>
+          <rect x="-27" y="-50" width="78" height="104" rx="8" fill="#FFFFFF" stroke="#6880D2" stroke-width="2.5"/>
+          <rect x="-15" y="-36" width="29" height="11" rx="3" fill="#5968E5" stroke="none" stroke-width="0"/>
+          <path d="M-14 -12 H35 M-14 0 H35 M-14 12H17" fill="none" stroke="#95A9DF" stroke-width="4" />
+          <path d="M-14 36Q1 14 1 29T14 29L23 30" fill="none" stroke="#4C57D2" stroke-width="3.5" />
+        </g>
+        <g transform="translate(38 17) rotate(37)">
+          <path d="M-9 -52H10V23L0 42L-9 23Z" fill="url(#amber)" stroke="none" stroke-width="0" />
+          <path d="M1 -44H10V23H1Z" fill="#D56529" stroke="none" stroke-width="0" />
+          <rect x="-10" y="-56" width="21" height="12" rx="4" fill="#172747" stroke="none" stroke-width="0"/>
+          <rect x="-10" y="-44" width="21" height="5" rx="1" fill="#FFDBA7" stroke="none" stroke-width="0"/>
+          <path d="M-9 23H10L0 42Z" fill="#172747" stroke="none" stroke-width="0" />
+        </g>
+      </g>
+      <text x="150" y="254" font-size="31" font-weight="700" text-anchor="middle" fill="#172747" >签名交易</text>
+      <text x="150" y="291" font-size="23" font-weight="500" text-anchor="middle" fill="#485E7D" >本地钱包或邻居</text>
+    </g>
+    <g id="verify-tx">
+      <g transform="translate(450 151) ">
+        <ellipse cx="0" cy="58" rx="60" ry="10" fill="#E3EAF9" stroke="none" stroke-width="0"/>
+        <path d="M-51 -35L-10 -60L45 -36L51 -22L47 2Q43 33 3 56L-7 51Q-49 24 -51 -8Z" fill="url(#ink)" stroke="none" stroke-width="0" />
+        <path d="M-42 -32L3 -55L52 -35L51 -6Q50 29 3 56Q-42 32 -42 -6Z" fill="url(#blue)" stroke="#4B62CE" stroke-width="2" />
+        <path d="M-32 -26L3 -44L41 -28L40 -6Q38 24 3 43Q-31 23 -32 -6Z" fill="url(#indigo)" stroke="#B0C8FF" stroke-width="3" />
+        <path d="M-17 -2L-3 13L24 -15" fill="none" stroke="white" stroke-width="10" />
+      </g>
+      <text x="450" y="254" font-size="31" font-weight="700" text-anchor="middle" fill="#172747" >交易校验</text>
+      <text x="450" y="291" font-size="23" font-weight="500" text-anchor="middle" fill="#485E7D" >核对签名与输入</text>
+    </g>
+    <g id="mempool">
+      <g transform="translate(750 151) ">
+        <ellipse cx="0" cy="58" rx="68" ry="10" fill="#E3EAF9" stroke="none" stroke-width="0"/>
+        <g transform="translate(0 15) ">
+          <path d="M-62 0 L0 31 V43 L-62 12Z" fill="url(#indigo)" stroke="none" stroke-width="0" />
+          <path d="M62 0 L0 31 V43 L62 12Z" fill="url(#ink)" stroke="none" stroke-width="0" />
+          <path d="M-62 0 L0 -31 L62 0 L0 31Z" fill="url(#blue)" stroke="none" stroke-width="0" />
+          <path d="M-61 0L0 31 L61 0" fill="none" stroke="#FFFFFF" stroke-width="1.8" />
+        </g>
+        <g transform="translate(0 -9) ">
+          <path d="M-62 0 L0 31 V43 L-62 12Z" fill="url(#side)" stroke="none" stroke-width="0" />
+          <path d="M62 0 L0 31 V43 L62 12Z" fill="url(#ink)" stroke="none" stroke-width="0" />
+          <path d="M-62 0 L0 -31 L62 0 L0 31Z" fill="url(#ice)" stroke="none" stroke-width="0" />
+          <path d="M-61 0L0 31 L61 0" fill="none" stroke="#FFFFFF" stroke-width="1.8" />
+        </g>
+        <g transform="translate(0 -33) ">
+          <path d="M-62 0 L0 31 V43 L-62 12Z" fill="#9EB4FA" stroke="none" stroke-width="0" />
+          <path d="M62 0 L0 31 V43 L62 12Z" fill="#4359AF" stroke="none" stroke-width="0" />
+          <path d="M-62 0 L0 -31 L62 0 L0 31Z" fill="url(#ice)" stroke="none" stroke-width="0" />
+          <path d="M-61 0L0 31 L61 0" fill="none" stroke="#FFFFFF" stroke-width="1.8" />
+        </g>
+        <g transform="translate(0 -33) matrix(1 .5 -1 .5 0 0)">
+          <rect x="-24" y="-18" width="48" height="36" rx="5" fill="url(#indigo)" stroke="none" stroke-width="0"/>
+          <path d="M-11 -6H10 M-11 4H4" fill="none" stroke="white" stroke-width="5" />
+        </g>
+        <path d="M-51 26L-39 32 M-51 2L-39 8 M-51 -22L-39 -16" fill="none" stroke="white" stroke-width="3.6" />
+      </g>
+      <text x="750" y="254" font-size="31" font-weight="700" text-anchor="middle" fill="#172747" >交易池</text>
+      <text x="750" y="291" font-size="23" font-weight="500" text-anchor="middle" fill="#485E7D" >维护父子依赖</text>
+    </g>
+    <g id="miner">
+      <g transform="translate(1050 151) ">
+        <ellipse cx="0" cy="58" rx="62" ry="10" fill="#E3EAF9" stroke="none" stroke-width="0"/>
+        <g transform="translate(0 -29) ">
+          <path d="M-56 0 L0 28 V85 L-56 57Z" fill="#F9924A" stroke="none" stroke-width="0" />
+          <path d="M56 0 L0 28 V85 L56 57Z" fill="#CE591D" stroke="none" stroke-width="0" />
+          <path d="M-56 0 L0 -28 L56 0 L0 28Z" fill="url(#amber)" stroke="none" stroke-width="0" />
+          <path d="M-55 0L0 28 L55 0" fill="none" stroke="#FFFFFF" stroke-width="1.8" />
+        </g>
+        <g transform="translate(-28 15) skewY(26)">
+          <path d="M-5 -16L-10 16 M9 -16L4 16 M-15 -6H15 M-15 7H15" fill="none" stroke="#FFF7EB" stroke-width="5.5" />
+        </g>
+        <path d="M11 12L43 -4 M11 23L43 7 M11 34L28 25" fill="none" stroke="#FFC086" stroke-width="4" />
+        <path d="M-27 -31L-4 -43L22 -30L-1 -19Z" fill="none" stroke="#FFF2DA" stroke-width="4" />
+      </g>
+      <text x="1050" y="254" font-size="31" font-weight="700" text-anchor="middle" fill="#172747" >组块与挖矿</text>
+      <text x="1050" y="291" font-size="23" font-weight="500" text-anchor="middle" fill="#485E7D" >交易打包与 PoW</text>
+    </g>
+    <g id="peers">
+      <g transform="translate(150 457) ">
+        <ellipse cx="0" cy="57" rx="69" ry="10" fill="#E3EAF9" stroke="none" stroke-width="0"/>
+        <path d="M-43 26L0 -42L43 26Z" fill="none" stroke="#5E75C6" stroke-width="6" />
+        <g transform="translate(0 -42) ">
+          <path d="M-24 0 L0 12 V35 L-24 23Z" fill="#92A9EF" stroke="none" stroke-width="0" />
+          <path d="M24 0 L0 12 V35 L24 23Z" fill="#4156A7" stroke="none" stroke-width="0" />
+          <path d="M-24 0 L0 -12 L24 0 L0 12Z" fill="url(#ice)" stroke="none" stroke-width="0" />
+          <path d="M-23 0L0 12 L23 0" fill="none" stroke="#FFFFFF" stroke-width="1.8" />
+        </g>
+        <g transform="translate(-43 14) ">
+          <path d="M-24 0 L0 12 V36 L-24 24Z" fill="#6579E1" stroke="none" stroke-width="0" />
+          <path d="M24 0 L0 12 V36 L24 24Z" fill="#293A83" stroke="none" stroke-width="0" />
+          <path d="M-24 0 L0 -12 L24 0 L0 12Z" fill="url(#blue)" stroke="none" stroke-width="0" />
+          <path d="M-23 0L0 12 L23 0" fill="none" stroke="#FFFFFF" stroke-width="1.8" />
+        </g>
+        <g transform="translate(43 14) ">
+          <path d="M-24 0 L0 12 V36 L-24 24Z" fill="#96B0F7" stroke="none" stroke-width="0" />
+          <path d="M24 0 L0 12 V36 L24 24Z" fill="#5165C3" stroke="none" stroke-width="0" />
+          <path d="M-24 0 L0 -12 L24 0 L0 12Z" fill="url(#ice)" stroke="none" stroke-width="0" />
+          <path d="M-23 0L0 12 L23 0" fill="none" stroke="#FFFFFF" stroke-width="1.8" />
+        </g>
+        <circle cx="0" cy="24" r="7" fill="#FFFFFF" stroke="#586DCF" stroke-width="4"/>
+      </g>
+      <text x="150" y="560" font-size="31" font-weight="700" text-anchor="middle" fill="#172747" >邻居节点</text>
+      <text x="150" y="597" font-size="23" font-weight="500" text-anchor="middle" fill="#485E7D" >拉取缺失区块</text>
+    </g>
+    <g id="validate-block">
+      <g transform="translate(450 457) ">
+        <ellipse cx="0" cy="57" rx="64" ry="10" fill="#E3EAF9" stroke="none" stroke-width="0"/>
+        <g transform="translate(-11 -29) ">
+          <path d="M-50 0 L0 25 V77 L-50 52Z" fill="#A4B9F6" stroke="none" stroke-width="0" />
+          <path d="M50 0 L0 25 V77 L50 52Z" fill="#6278CF" stroke="none" stroke-width="0" />
+          <path d="M-50 0 L0 -25 L50 0 L0 25Z" fill="url(#ice)" stroke="none" stroke-width="0" />
+          <path d="M-49 0L0 25 L49 0" fill="none" stroke="#FFFFFF" stroke-width="1.8" />
+        </g>
+        <path d="M-49 -10L-24 3 M-49 2L-24 15 M-49 14L-35 21" fill="none" stroke="#40589C" stroke-width="4" />
+        <circle cx="30" cy="23" r="32" fill="url(#ink)" stroke="#F7FAFF" stroke-width="6"/>
+        <path d="M15 23L26 34L46 12" fill="none" stroke="white" stroke-width="7" />
+      </g>
+      <text x="450" y="560" font-size="31" font-weight="700" text-anchor="middle" fill="#172747" >区块校验</text>
+      <text x="450" y="597" font-size="23" font-weight="500" text-anchor="middle" fill="#485E7D" >PoW、Merkle 根与交易</text>
+    </g>
+    <g id="select-chain">
+      <g transform="translate(750 457) ">
+        <ellipse cx="0" cy="57" rx="70" ry="10" fill="#E3EAF9" stroke="none" stroke-width="0"/>
+        <path d="M-43 7H-12Q-5 7 -5 0V-23Q-5 -32 5 -32H33" fill="none" stroke="#4D60C6" stroke-width="6" />
+        <path d="M-5 0V21Q-5 30 5 30H33" fill="none" stroke="#94A1BD" stroke-width="4" stroke-dasharray="6 8"/>
+        <g transform="translate(-43 -4) ">
+          <path d="M-22 0 L0 11 V33 L-22 22Z" fill="#6F86EB" stroke="none" stroke-width="0" />
+          <path d="M22 0 L0 11 V33 L22 22Z" fill="#304693" stroke="none" stroke-width="0" />
+          <path d="M-22 0 L0 -11 L22 0 L0 11Z" fill="url(#blue)" stroke="none" stroke-width="0" />
+          <path d="M-21 0L0 11 L21 0" fill="none" stroke="#FFFFFF" stroke-width="1.8" />
+        </g>
+        <g transform="translate(34 -43) ">
+          <path d="M-23 0 L0 11.5 V34.5 L-23 23Z" fill="#7187EA" stroke="none" stroke-width="0" />
+          <path d="M23 0 L0 11.5 V34.5 L23 23Z" fill="#304693" stroke="none" stroke-width="0" />
+          <path d="M-23 0 L0 -11.5 L23 0 L0 11.5Z" fill="url(#blue)" stroke="none" stroke-width="0" />
+          <path d="M-22 0L0 11.5 L22 0" fill="none" stroke="#FFFFFF" stroke-width="1.8" />
+        </g>
+        <g transform="translate(34 19) ">
+          <path d="M-23 0 L0 11.5 V34.5 L-23 23Z" fill="#CDD7E9" stroke="none" stroke-width="0" />
+          <path d="M23 0 L0 11.5 V34.5 L23 23Z" fill="#97A6C9" stroke="none" stroke-width="0" />
+          <path d="M-23 0 L0 -11.5 L23 0 L0 11.5Z" fill="#E3EAF7" stroke="none" stroke-width="0" />
+          <path d="M-22 0L0 11.5 L22 0" fill="none" stroke="#FFFFFF" stroke-width="1.8" />
+        </g>
+      </g>
+      <text x="750" y="560" font-size="31" font-weight="700" text-anchor="middle" fill="#172747" >主链选择</text>
+      <text x="750" y="597" font-size="23" font-weight="500" text-anchor="middle" fill="#485E7D" >按高度处理分叉</text>
+    </g>
+    <g id="storage">
+      <g transform="translate(1050 457) ">
+        <ellipse cx="0" cy="57" rx="64" ry="10" fill="#E3EAF9" stroke="none" stroke-width="0"/>
+        <path d="M-55 -38 V34 A55 20 0 0 0 55 34 V-38Z" fill="url(#db)" stroke="none" stroke-width="0" />
+        <path d="M0 -36H55V34Q55 46 22 52V-15Z" fill="url(#ink)" stroke="none" stroke-width="0" />
+        <g transform="translate(0 8) ">
+          <path d="M-55 0A55 20 0 0 0 55 0V6A55 20 0 0 1 -55 6Z" fill="#EDF2FF" stroke="none" stroke-width="0" />
+          <path d="M-55 0A55 20 0 0 0 55 0" fill="none" stroke="#5365BA" stroke-width="2" />
+        </g>
+        <g transform="translate(0 -16) ">
+          <path d="M-55 0A55 20 0 0 0 55 0V6A55 20 0 0 1 -55 6Z" fill="#EDF2FF" stroke="none" stroke-width="0" />
+          <path d="M-55 0A55 20 0 0 0 55 0" fill="none" stroke="#5365BA" stroke-width="2" />
+        </g>
+        <ellipse cx="0" cy="-38" rx="55" ry="20" fill="url(#ice)" stroke="#839CE8" stroke-width="2"/>
+        <ellipse cx="0" cy="-38" rx="38" ry="11" fill="#94AFF3" stroke="none" stroke-width="0"/>
+        <ellipse cx="0" cy="-36" rx="36" ry="9" fill="#C9D7FE" stroke="none" stroke-width="0"/>
+        <circle cx="-35" cy="-10" r="3.6" fill="#FFFFFF" stroke="none" stroke-width="0"/>
+        <circle cx="-24" cy="-7" r="3.6" fill="#4357B5" stroke="none" stroke-width="0"/>
+        <circle cx="-35" cy="14" r="3.6" fill="#FFFFFF" stroke="none" stroke-width="0"/>
+        <circle cx="-24" cy="17" r="3.6" fill="#4357B5" stroke="none" stroke-width="0"/>
+        <circle cx="-35" cy="38" r="3.6" fill="#FFFFFF" stroke="none" stroke-width="0"/>
+        <circle cx="-24" cy="41" r="3.6" fill="#4357B5" stroke="none" stroke-width="0"/>
+      </g>
+      <text x="1050" y="560" font-size="31" font-weight="700" text-anchor="middle" fill="#172747" >SQLite 存储</text>
+      <text x="1050" y="597" font-size="23" font-weight="500" text-anchor="middle" fill="#485E7D" >区块、UTXO 与交易池</text>
+    </g>
+  </g>
+</svg>
