@@ -256,9 +256,11 @@ func (e *Engine) Inventory(locator []ledger.Hash) (p2p.Inventory, error) {
 	return v, nil
 }
 func (e *Engine) Preview(q MineRequest) (mining.Preview, error) {
+	return e.preview(context.Background(), q)
+}
+func (e *Engine) preview(ctx context.Context, q MineRequest) (mining.Preview, error) {
 	parent, entries := e.templateSnapshot()
-	_, info, err := mining.Build(parent, entries, q.Address, q.Policy, q.Capacity)
-	return info, err
+	return mining.PreviewContext(ctx, parent, entries, q.Address, q.Policy, q.Capacity)
 }
 func (e *Engine) StartMine(q MineRequest) error {
 	e.mu.Lock()
@@ -282,7 +284,7 @@ func (e *Engine) StartMine(q MineRequest) error {
 	go func() {
 		defer e.workers.Done()
 		defer cancel()
-		b, _, err := mining.Build(parent, entries, q.Address, q.Policy, q.Capacity)
+		b, _, err := mining.BuildContext(ctx, parent, entries, q.Address, q.Policy, q.Capacity)
 		if err == nil {
 			err = ledger.Mine(ctx, &b)
 		}

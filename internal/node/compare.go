@@ -19,8 +19,11 @@ func (e *Engine) templateSnapshot() (ledger.Header, []mempool.Entry) {
 }
 
 func (e *Engine) Compare(q CompareRequest) (mining.Comparison, error) {
+	return e.compare(context.Background(), q)
+}
+func (e *Engine) compare(ctx context.Context, q CompareRequest) (mining.Comparison, error) {
 	tip, entries := e.templateSnapshot()
-	return mining.Compare(tip, entries, q.Address, q.Capacity)
+	return mining.CompareContext(ctx, tip, entries, q.Address, q.Capacity)
 }
 
 func (c Client) Compare(ctx context.Context, q CompareRequest) (v mining.Comparison, err error) {

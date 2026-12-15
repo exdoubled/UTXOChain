@@ -1,6 +1,7 @@
 package mining
 
 import (
+	"context"
 	"utxochain/internal/ledger"
 	"utxochain/internal/mempool"
 )
@@ -21,7 +22,11 @@ type Comparison struct {
 
 // Compare uses a single dependency graph and byte budget for both policies.
 func Compare(parent ledger.Header, entries []mempool.Entry, address string, capacity int) (Comparison, error) {
-	t, err := prepare(parent, entries, address, "cluster", capacity)
+	return CompareContext(context.Background(), parent, entries, address, capacity)
+}
+
+func CompareContext(ctx context.Context, parent ledger.Header, entries []mempool.Entry, address string, capacity int) (Comparison, error) {
+	t, err := prepare(ctx, parent, entries, address, "cluster", capacity)
 	if err != nil {
 		return Comparison{}, err
 	}
@@ -32,12 +37,18 @@ func Compare(parent ledger.Header, entries []mempool.Entry, address string, capa
 			cluster.Method = "ancestor-fallback"
 		}
 		for _, i := range group {
-			cluster.Transactions = append(cluster.Transactions, entries[i].Tx.ID())
+			cluster.Transactions = append(cluster.Transactions, t.all[i].id)
 		}
 		result.Clusters = append(result.Clusters, cluster)
 	}
-	_, result.Ancestor = t.assemble("ancestor")
-	_, result.Cluster = t.assemble("cluster")
+	_, result.Ancestor, err = t.selectTransactions(ctx, "ancestor")
+	if err != nil {
+		return Comparison{}, err
+	}
+	_, result.Cluster, err = t.selectTransactions(ctx, "cluster")
+	if err != nil {
+		return Comparison{}, err
+	}
 	result.Selected = preferred(result.Ancestor, result.Cluster)
 	return result, nil
 }

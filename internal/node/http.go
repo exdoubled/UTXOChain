@@ -93,7 +93,7 @@ func (e *Engine) handler(peers []p2p.Client) http.Handler {
 		if !decode(w, r, &q) {
 			return
 		}
-		v, err := e.Compare(q)
+		v, err := e.compare(r.Context(), q)
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
@@ -105,7 +105,7 @@ func (e *Engine) handler(peers []p2p.Client) http.Handler {
 		if !decode(w, r, &q) {
 			return
 		}
-		p, err := e.Preview(q)
+		p, err := e.preview(r.Context(), q)
 		if err != nil {
 			http.Error(w, err.Error(), 400)
 			return
