@@ -16,6 +16,7 @@ type Comparison struct {
 	Capacity          int
 	Clusters          []Cluster
 	Ancestor, Cluster Preview
+	Selected          Preview
 }
 
 // Compare uses a single dependency graph and byte budget for both policies.
@@ -37,5 +38,6 @@ func Compare(parent ledger.Header, entries []mempool.Entry, address string, capa
 	}
 	_, result.Ancestor = t.assemble("ancestor")
 	_, result.Cluster = t.assemble("cluster")
+	result.Selected = preferred(result.Ancestor, result.Cluster)
 	return result, nil
 }

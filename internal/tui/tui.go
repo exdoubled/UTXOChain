@@ -82,7 +82,7 @@ func (m model) action(kind string) tea.Cmd {
 				return actionMsg{err: err}
 			}
 			var s strings.Builder
-			fmt.Fprintf(&s, "交易 %d 笔   手续费 %d   区块 %d 字节\n", len(p.Transactions), p.Fees, p.Bytes)
+			fmt.Fprintf(&s, "策略 %s   交易 %d 笔   手续费 %d   区块 %d 字节\n", p.Policy, len(p.Transactions), p.Fees, p.Bytes)
 			for i, h := range p.Transactions {
 				if i == 8 {
 					fmt.Fprintf(&s, "另有 %d 笔，完整列表见 block preview。", len(p.Transactions)-i)

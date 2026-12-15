@@ -206,12 +206,26 @@ type Preview struct {
 	Bytes        int
 }
 
+// Preserve the cluster choice on equal fees, including its tie-breaking rules.
+func preferred(ancestor, cluster Preview) Preview {
+	if ancestor.Fees > cluster.Fees {
+		return ancestor
+	}
+	return cluster
+}
+
 func Build(parent ledger.Header, entries []mempool.Entry, address, policy string, capacity int) (ledger.Block, Preview, error) {
 	t, err := prepare(parent, entries, address, policy, capacity)
 	if err != nil {
 		return t.base, Preview{}, err
 	}
 	b, info := t.assemble(policy)
+	if policy == "cluster" && t.needsBaseline() {
+		alt, ancestor := t.assemble("ancestor")
+		if preferred(ancestor, info).Policy == "ancestor" {
+			return alt, ancestor, nil
+		}
+	}
 	return b, info, nil
 }
 
@@ -220,6 +234,20 @@ type template struct {
 	all    []item
 	groups [][]int
 	budget int
+}
+
+// Exact groups cover every feasible choice. Only a greedy group competing
+// with other groups can lose a useful prefix under the remaining byte budget.
+func (t template) needsBaseline() bool {
+	if len(t.groups) < 2 {
+		return false
+	}
+	for _, group := range t.groups {
+		if len(group) > exactClusterLimit {
+			return true
+		}
+	}
+	return false
 }
 
 func prepare(parent ledger.Header, entries []mempool.Entry, address, policy string, capacity int) (template, error) {

@@ -43,6 +43,7 @@ func compareTable(out io.Writer, c mining.Comparison) error {
 	fmt.Fprintf(w, "Block bytes\t%d\t%d\n", c.Ancestor.Bytes, c.Cluster.Bytes)
 	fmt.Fprintf(w, "Transactions\t%d\t%d\n", len(c.Ancestor.Transactions), len(c.Cluster.Transactions))
 	w.Flush()
+	fmt.Fprintf(&buf, "Default selection: %s (%d fees, %d bytes)\n", c.Selected.Policy, c.Selected.Fees, c.Selected.Bytes)
 	if len(c.Clusters) > 0 {
 		fmt.Fprintln(&buf)
 		positions := func(p mining.Preview) map[ledger.Hash]string {
